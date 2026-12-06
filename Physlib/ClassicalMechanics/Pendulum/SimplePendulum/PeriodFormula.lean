@@ -5,9 +5,10 @@ Authors: Aadarsh Agarwal
 -/
 module
 
-public import Physlib.ClassicalMechanics.Pendulum.SimplePendulum.SmallAngle
+public import Physlib.ClassicalMechanics.Pendulum.SimplePendulum.ReleasedFromRest
 public import Physlib.Mathematics.SpecialFunctions.EllipticIntegral
 public import Physlib.Mathematics.ForMathlib.Trigonometry.SinSq
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.InverseDeriv
 /-!
 
 # The period formula of the simple gravity pendulum
@@ -37,20 +38,14 @@ classical statement that the pendulum is not isochronous, once the identificatio
 proved — and the upper bound quantifies how it grows as the amplitude approaches the inverted
 position.
 
-What this module does not do is identify `periodFormula θ₀` with the period of a solution of
-the nonlinear equation of motion released from rest at `θ₀`. That identification is the
-theorem the formula is named for, and its formalization — the quarter period as a first hitting
-time, the quadrature of the energy first integral, the substitution, and their assembly, on top
-of the uniqueness of solutions and the time-reversal symmetry of the equation of motion
-(formalized in the companion module `SimplePendulum/Solution.lean`) — is only partly carried out;
-the `TODO` after the definition lists the milestones. The pointwise energy first integral,
-`θ̇² = (2g/ℓ)(cos θ - cos θ₀)`, and the quarter period as the first hitting time of the bottom of
-the swing, with the monotonicity of the descent, are proved in the companion module
-`SimplePendulum/ReleasedFromRest.lean`, together with the quarter period as the definite integral
-obtained from the first integral by a change of variables; the remaining milestones are listed
-below. Until then
-`periodFormula` is a definition, and the statements about it are statements about the elliptic
-integral.
+Section C connects the formula to the motion. Along a solution released from rest at `θ₀`,
+`0 < θ₀ < π`, the quarter period — the first time the angle reaches the bottom of the swing — is
+the definite integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)` (proved in the companion
+module `SimplePendulum/ReleasedFromRest.lean` from the energy first integral and the monotone
+descent). This module carries out the substitution `sin (θ/2) = sin (θ₀/2) sin φ`, which shows
+that this improper integral converges and equals `√2 K(sin² (θ₀/2))`, so that `periodFormula θ₀`
+is four times the quarter period. That the motion is periodic with this period is the remaining
+milestone of the `TODO` after the definition.
 
 ## ii. Key results
 
@@ -75,6 +70,14 @@ integral.
   `sin² (θ₀/2) < 1`.
 - `SimplePendulum.periodFormula_le` and `SimplePendulum.periodFormula_le'`: for `|θ₀| < π` the
   formula is at most `2π √(ℓ/g) / cos (θ₀/2) = smallAnglePeriod / cos (θ₀/2)`.
+- `SimplePendulum.intervalIntegrable_cos_sub_cos_rpow` and
+  `SimplePendulum.integral_cos_sub_cos_rpow_eq`: for `0 < θ₀ < π` the improper integral
+  `∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)` converges and equals `√2 K(sin² (θ₀/2))`, by the
+  substitution `sin (θ/2) = sin (θ₀/2) sin φ`.
+- `SimplePendulum.quarterPeriod_eq_sqrt_mul_completeEllipticK` and
+  `SimplePendulum.periodFormula_eq_four_mul_quarterPeriod`: along a solution released from rest
+  at `0 < θ₀ < π`, the quarter period is `√(ℓ/g) K(sin² (θ₀/2))`, and `periodFormula θ₀` is four
+  times it.
 
 ## iii. Table of contents
 
@@ -84,6 +87,9 @@ integral.
 - B. Monotonicity and bounds in the amplitude
   - B.1. Monotonicity in the amplitude
   - B.2. Bounds
+- C. The period formula as four times the quarter period
+  - C.1. The substitution `sin (θ/2) = sin (θ₀/2) sin φ`
+  - C.2. The quarter period and the period formula
 
 ## iv. References
 
@@ -95,6 +101,8 @@ integral.
   its theory on the domain `m < 1`.
 * The module `Physlib.ClassicalMechanics.Pendulum.SimplePendulum.SmallAngle`, for the small-angle
   period `smallAnglePeriod = 2π √(ℓ/g)`.
+* The module `Physlib.ClassicalMechanics.Pendulum.SimplePendulum.ReleasedFromRest`, for the
+  quarter period and its expression as a definite integral.
 -/
 
 @[expose] public section
@@ -155,10 +163,11 @@ TODO "Prove that `periodFormula θ₀` is the period of the motion of the simple
   `SimplePendulum.strictAntiOn_angle_quarterPeriod`), and milestone 4, turning the energy first
   integral into the quarter period as the definite integral
   `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)` by a change of variables from time to the
-  angle along the descent (`SimplePendulum.quarterPeriod_eq_integral`); remaining:
-  (5) the substitution `sin (θ/2) = sin (θ₀/2) sin φ`, which transforms that integral into
-  `√(ℓ/g) completeEllipticK (sin² (θ₀/2))`, including the justification that the resulting
-  improper integral, singular at `θ = θ₀`, converges;
+  angle along the descent (`SimplePendulum.quarterPeriod_eq_integral`). Milestone 5, the
+  substitution `sin (θ/2) = sin (θ₀/2) sin φ`, which transforms that integral into
+  `√(ℓ/g) completeEllipticK (sin² (θ₀/2))` and shows that the improper integral converges, is
+  formalized below (`SimplePendulum.integral_cos_sub_cos_rpow_eq`,
+  `SimplePendulum.periodFormula_eq_four_mul_quarterPeriod`); remaining:
   (6) the assembly of (1)–(5) into the theorem that the motion released from rest at `θ₀` is
   periodic with period `periodFormula θ₀`, which needs the motion to be defined for all time —
   only local existence (`SimplePendulum.exists_local_solution`) is formalized so far."
@@ -335,6 +344,217 @@ lemma periodFormula_le' {θ₀ : ℝ} (h : |θ₀| < Real.pi) :
     S.periodFormula θ₀ ≤ S.smallAnglePeriod / Real.cos (θ₀ / 2) := by
   rw [smallAnglePeriod_eq]
   exact S.periodFormula_le h
+
+/-!
+
+## C. The period formula as four times the quarter period
+
+The quarter period of the motion released from rest at `θ₀`, `0 < θ₀ < π`, is the definite
+integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`
+(`SimplePendulum.quarterPeriod_eq_integral`). The substitution `sin (θ/2) = sin (θ₀/2) sin φ`
+turns that integral into `√2` times the complete elliptic integral `K(sin² (θ₀/2))`, so the
+quarter period is `√(ℓ/g) K(sin² (θ₀/2))` and the period formula is four times it.
+
+-/
+
+/-!
+
+### C.1. The substitution `sin (θ/2) = sin (θ₀/2) sin φ`
+
+Writing `k = sin (θ₀/2)`, the substitution is the map `φ ↦ 2 arcsin (k sin φ)`, which increases
+strictly from `0` to `θ₀` as `φ` runs over `[0, π/2]`. Along it `cos θ - cos θ₀ = 2 k² cos² φ`,
+and its derivative `2 k cos φ / √(1 - k² sin² φ)` cancels the singular factor
+`(cos θ - cos θ₀)^(-1/2)` up to the constant `√2`, leaving the integrand
+`(1 - k² sin² φ)^(-1/2)` of `completeEllipticK`, which is continuous. The one-dimensional change
+of variables formula transfers both the value and the integrability of the integral, so the
+improper integral over the angle, singular at `θ = θ₀`, converges.
+
+-/
+
+section Substitution
+
+open Real
+
+/-- For `0 < θ₀ < π`, the substitution `φ ↦ 2 arcsin (sin (θ₀/2) sin φ)` has derivative
+  `2 (1/√(1 - (sin (θ₀/2) sin φ)²)) (sin (θ₀/2) cos φ)` at every `φ`: its argument
+  `sin (θ₀/2) sin φ` stays strictly between `-1` and `1`. -/
+lemma hasDerivAt_periodSubstitution {θ₀ : ℝ} (h : |θ₀| < π) (φ : ℝ) :
+    HasDerivAt (fun φ : ℝ => 2 * arcsin (sin (θ₀ / 2) * sin φ))
+      (2 * (1 / √(1 - (sin (θ₀ / 2) * sin φ) ^ 2) * (sin (θ₀ / 2) * cos φ))) φ := by
+  have hk := Real.sin_half_sq_lt_one h
+  have hu : (sin (θ₀ / 2) * sin φ) ^ 2 < 1 := by
+    rw [mul_pow]
+    nlinarith [sin_sq_le_one φ, sq_nonneg (sin (θ₀ / 2))]
+  have hu' : |sin (θ₀ / 2) * sin φ| < 1 := by
+    rwa [← sq_lt_one_iff_abs_lt_one]
+  obtain ⟨hu₁, hu₂⟩ := abs_lt.1 hu'
+  exact ((hasDerivAt_arcsin hu₁.ne' hu₂.ne).comp φ
+    ((hasDerivAt_sin φ).const_mul (sin (θ₀ / 2)))).const_mul 2
+
+/-- For `0 < θ₀ < π` and `0 ≤ φ < π/2`, the Jacobian of the substitution
+  `θ = 2 arcsin (sin (θ₀/2) sin φ)` times `(cos θ - cos θ₀)^(-1/2)` is `√2` times the integrand
+  `(1 - sin² (θ₀/2) sin² φ)^(-1/2)` of `completeEllipticK`: along the substitution
+  `cos θ - cos θ₀ = 2 sin² (θ₀/2) cos² φ`. -/
+lemma abs_deriv_periodSubstitution_mul_rpow {θ₀ φ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π)
+    (hφ : φ ∈ Set.Ico 0 (π / 2)) :
+    |2 * (1 / √(1 - (sin (θ₀ / 2) * sin φ) ^ 2) * (sin (θ₀ / 2) * cos φ))| *
+      (cos (2 * arcsin (sin (θ₀ / 2) * sin φ)) - cos θ₀) ^ (-(1 / 2 : ℝ)) =
+      √2 * (1 - sin (θ₀ / 2) ^ 2 * sin φ ^ 2) ^ (-(1 / 2 : ℝ)) := by
+  set k := sin (θ₀ / 2) with hk_def
+  have hk : 0 < k := sin_pos_of_pos_of_lt_pi (by linarith) (by linarith)
+  have hk1 : k ^ 2 < 1 := Real.sin_half_sq_lt_one (by rw [abs_of_pos h0]; exact hπ)
+  have hc : 0 < cos φ := cos_pos_of_mem_Ioo ⟨by linarith [pi_pos, hφ.1], hφ.2⟩
+  have hsc := sin_sq_add_cos_sq φ
+  have hu : 0 < 1 - (k * sin φ) ^ 2 := by
+    rw [mul_pow]
+    nlinarith [sin_sq_le_one φ, sq_nonneg k]
+  have hcos0 : cos θ₀ = 1 - 2 * k ^ 2 := by
+    rw [show θ₀ = 2 * (θ₀ / 2) by ring, cos_two_mul, cos_sq', ← hk_def]
+    ring
+  have hcosf : cos (2 * arcsin (k * sin φ)) = 1 - 2 * (k * sin φ) ^ 2 := by
+    rw [cos_two_mul, cos_arcsin, sq_sqrt hu.le]
+    ring
+  have hD : cos (2 * arcsin (k * sin φ)) - cos θ₀ = 2 * k ^ 2 * cos φ ^ 2 := by
+    rw [hcosf, hcos0]
+    linear_combination (-2 * k ^ 2) * hsc
+  have hDpos : 0 < 2 * k ^ 2 * cos φ ^ 2 := by positivity
+  have hE : 0 < 1 - k ^ 2 * sin φ ^ 2 := by rw [← mul_pow]; exact hu
+  have hr {x : ℝ} (hx : 0 < x) : (x ^ (-(1 / 2 : ℝ))) ^ 2 = x⁻¹ := by
+    rw [← rpow_natCast, ← rpow_mul hx.le]
+    norm_num [rpow_neg_one]
+  rw [hD]
+  refine (pow_left_inj₀ (mul_nonneg (abs_nonneg _) (rpow_nonneg hDpos.le _))
+    (mul_nonneg (sqrt_nonneg _) (rpow_nonneg hE.le _)) two_ne_zero).1 ?_
+  simp only [mul_pow, div_pow, one_pow, sq_abs]
+  rw [hr hDpos, hr hE, sq_sqrt zero_le_two, sq_sqrt hE.le]
+  field_simp
+
+/-- For `0 < θ₀ < π`, the substitution `φ ↦ 2 arcsin (sin (θ₀/2) sin φ)` increases strictly on
+  `[0, π/2]`: its derivative is positive on `(0, π/2)`. -/
+lemma strictMonoOn_periodSubstitution {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π) :
+    StrictMonoOn (fun φ : ℝ => 2 * arcsin (sin (θ₀ / 2) * sin φ)) (Set.Icc 0 (π / 2)) := by
+  have h : |θ₀| < π := by rwa [abs_of_pos h0]
+  have hk : 0 < sin (θ₀ / 2) := sin_pos_of_pos_of_lt_pi (by linarith) (by linarith)
+  refine strictMonoOn_of_deriv_pos (convex_Icc 0 (π / 2))
+    (fun φ _ => (hasDerivAt_periodSubstitution h φ).continuousAt.continuousWithinAt)
+    fun φ hφ => ?_
+  rw [interior_Icc] at hφ
+  rw [(hasDerivAt_periodSubstitution h φ).deriv]
+  have hc : 0 < cos φ := cos_pos_of_mem_Ioo ⟨by linarith [pi_pos, hφ.1], hφ.2⟩
+  have hs : 0 < √(1 - (sin (θ₀ / 2) * sin φ) ^ 2) := by
+    refine sqrt_pos.2 ?_
+    have hk1 := Real.sin_half_sq_lt_one h
+    rw [mul_pow]
+    nlinarith [sin_sq_le_one φ, sq_nonneg (sin (θ₀ / 2))]
+  positivity
+
+/-- For `0 < θ₀ < π`, the substitution `φ ↦ 2 arcsin (sin (θ₀/2) sin φ)` maps `[0, π/2)` onto
+  the angles `[0, θ₀)`: it is continuous and strictly increasing, from `0` at `φ = 0` to `θ₀`
+  at `φ = π/2`. -/
+lemma image_periodSubstitution {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π) :
+    (fun φ : ℝ => 2 * arcsin (sin (θ₀ / 2) * sin φ)) '' Set.Ico 0 (π / 2) = Set.Ico 0 θ₀ := by
+  have h : |θ₀| < π := by rwa [abs_of_pos h0]
+  have hmono := strictMonoOn_periodSubstitution h0 hπ
+  have hf0 : 2 * arcsin (sin (θ₀ / 2) * sin 0) = 0 := by simp
+  have hfπ : 2 * arcsin (sin (θ₀ / 2) * sin (π / 2)) = θ₀ := by
+    rw [sin_pi_div_two, mul_one, arcsin_sin (by linarith) (by linarith)]
+    ring
+  have hπ2 := pi_div_two_pos
+  refine subset_antisymm ?_ ?_
+  · rintro _ ⟨φ, hφ, rfl⟩
+    refine ⟨?_, ?_⟩
+    · simpa only [hf0] using hmono.monotoneOn ⟨le_rfl, hπ2.le⟩ ⟨hφ.1, hφ.2.le⟩ hφ.1
+    · simpa only [hfπ] using hmono ⟨hφ.1, hφ.2.le⟩ ⟨hπ2.le, le_rfl⟩ hφ.2
+  · have hsub := intermediate_value_Ico hπ2.le
+      (fun φ _ => (hasDerivAt_periodSubstitution h φ).continuousAt.continuousWithinAt)
+    simp only [hf0, hfπ] at hsub
+    exact hsub
+
+/-- For `0 < θ₀ < π`, on `[0, π/2)` the integrand of the angle integral, transported by the
+  substitution and multiplied by its Jacobian, is `√2` times the integrand of
+  `completeEllipticK (sin² (θ₀/2))`. -/
+lemma eqOn_periodSubstitution {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π) :
+    Set.EqOn (fun φ : ℝ => √2 * (1 - sin (θ₀ / 2) ^ 2 * sin φ ^ 2) ^ (-(1 / 2 : ℝ)))
+      (fun φ => |2 * (1 / √(1 - (sin (θ₀ / 2) * sin φ) ^ 2) * (sin (θ₀ / 2) * cos φ))| •
+        (cos (2 * arcsin (sin (θ₀ / 2) * sin φ)) - cos θ₀) ^ (-(1 / 2 : ℝ)))
+      (Set.Ico 0 (π / 2)) :=
+  fun _ hφ => (abs_deriv_periodSubstitution_mul_rpow h0 hπ hφ).symm
+
+/-- For `0 < θ₀ < π`, the function `(cos θ - cos θ₀)^(-1/2)`, singular at `θ = θ₀`, is
+  integrable on `[0, θ₀]`: the improper integral of the period converges. The substitution
+  `sin (θ/2) = sin (θ₀/2) sin φ` transports it to the continuous integrand of
+  `completeEllipticK`. -/
+lemma intervalIntegrable_cos_sub_cos_rpow {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π) :
+    IntervalIntegrable (fun x : ℝ => (cos x - cos θ₀) ^ (-(1 / 2 : ℝ))) MeasureTheory.volume
+      0 θ₀ := by
+  have h : |θ₀| < π := by rwa [abs_of_pos h0]
+  have hiff := MeasureTheory.integrableOn_image_iff_integrableOn_abs_deriv_smul
+    measurableSet_Ico (fun φ _ => (hasDerivAt_periodSubstitution h φ).hasDerivWithinAt)
+    ((strictMonoOn_periodSubstitution h0 hπ).injOn.mono Set.Ico_subset_Icc_self)
+    (fun x : ℝ => (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)))
+  rw [image_periodSubstitution h0 hπ] at hiff
+  have hK : MeasureTheory.IntegrableOn
+      (fun φ : ℝ => √2 * (1 - sin (θ₀ / 2) ^ 2 * sin φ ^ 2) ^ (-(1 / 2 : ℝ)))
+      (Set.Ico 0 (π / 2)) :=
+    (((Real.continuous_completeEllipticK_integrand (Real.sin_half_sq_lt_one h)).const_mul
+      √2).integrableOn_Icc).mono_set Set.Ico_subset_Icc_self
+  refine (intervalIntegrable_iff_integrableOn_Ioo_of_le h0.le).2 ?_
+  exact (hiff.2 (hK.congr_fun (eqOn_periodSubstitution h0 hπ) measurableSet_Ico)).mono_set
+    Set.Ioo_subset_Ico_self
+
+/-- The substitution `sin (θ/2) = sin (θ₀/2) sin φ`: for `0 < θ₀ < π`,
+  `∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2) = √2 K(sin² (θ₀/2))`. This is milestone 5 of the
+  `TODO` after `periodFormula`; the convergence of the improper integral is
+  `intervalIntegrable_cos_sub_cos_rpow`. -/
+lemma integral_cos_sub_cos_rpow_eq {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π) :
+    ∫ x in (0 : ℝ)..θ₀, (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)) =
+      √2 * completeEllipticK (sin (θ₀ / 2) ^ 2) := by
+  have h : |θ₀| < π := by rwa [abs_of_pos h0]
+  have hjac := MeasureTheory.integral_image_eq_integral_abs_deriv_smul measurableSet_Ico
+    (fun φ _ => (hasDerivAt_periodSubstitution h φ).hasDerivWithinAt)
+    ((strictMonoOn_periodSubstitution h0 hπ).injOn.mono Set.Ico_subset_Icc_self)
+    (fun x : ℝ => (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)))
+  rw [image_periodSubstitution h0 hπ,
+    ← MeasureTheory.setIntegral_congr_fun measurableSet_Ico (eqOn_periodSubstitution h0 hπ),
+    MeasureTheory.integral_const_mul] at hjac
+  rw [intervalIntegral.integral_of_le h0.le, MeasureTheory.integral_Ioc_eq_integral_Ioo,
+    ← MeasureTheory.integral_Ico_eq_integral_Ioo, hjac, completeEllipticK_def,
+    intervalIntegral.integral_of_le pi_div_two_pos.le, MeasureTheory.integral_Ioc_eq_integral_Ioo,
+    ← MeasureTheory.integral_Ico_eq_integral_Ioo]
+
+end Substitution
+
+/-!
+
+### C.2. The quarter period and the period formula
+
+-/
+
+open Time
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the quarter period is
+  `√(ℓ/g) K(sin² (θ₀/2))`: the definite integral of `quarterPeriod_eq_integral` evaluated by the
+  substitution `integral_cos_sub_cos_rpow_eq`. -/
+lemma quarterPeriod_eq_sqrt_mul_completeEllipticK
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    quarterPeriod θ = √(S.ℓ / S.g) * Real.completeEllipticK (Real.sin (θ₀ / 2) ^ 2) := by
+  have := S.ℓ_ne_zero
+  have := S.g_ne_zero
+  rw [S.quarterPeriod_eq_integral h hx0 hv0 hθ₀ hθ₀π, integral_cos_sub_cos_rpow_eq hθ₀ hθ₀π,
+    ← mul_assoc, ← Real.sqrt_mul (div_nonneg S.ℓ_pos.le (by linarith [S.g_pos])),
+    show S.ℓ / (2 * S.g) * 2 = S.ℓ / S.g by field_simp]
+
+/-- The period formula is four times the quarter period: for a pendulum released from rest at
+  an angle `θ₀` with `0 < θ₀ < π`, `periodFormula θ₀ = 4 quarterPeriod θ`, the quarter period
+  being the time of the first descent from `θ₀` to the bottom of the swing
+  (`isLeast_quarterPeriod`). -/
+lemma periodFormula_eq_four_mul_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    S.periodFormula θ₀ = 4 * quarterPeriod θ := by
+  rw [S.quarterPeriod_eq_sqrt_mul_completeEllipticK h hx0 hv0 hθ₀ hθ₀π, periodFormula]
+  ring
 
 end SimplePendulum
 
