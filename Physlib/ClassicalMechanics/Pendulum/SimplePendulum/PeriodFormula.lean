@@ -42,11 +42,12 @@ the nonlinear equation of motion released from rest at `θ₀`. That identificat
 theorem the formula is named for, and its formalization — the quarter period as a first hitting
 time, the quadrature of the energy first integral, the substitution, and their assembly, on top
 of the uniqueness of solutions and the time-reversal symmetry of the equation of motion
-(formalized in the companion module `SimplePendulum/Solution.lean`) — is not yet carried out;
-the `TODO` after the definition lists the milestones. The pointwise energy first integral itself,
-`θ̇² = (2g/ℓ)(cos θ - cos θ₀)`, is now proved in the companion module
-`SimplePendulum/ReleasedFromRest.lean`; turning it into the quarter period as a definite integral
-remains open, along with the rest of the milestones below. Until then
+(formalized in the companion module `SimplePendulum/Solution.lean`) — is only partly carried out;
+the `TODO` after the definition lists the milestones. The pointwise energy first integral,
+`θ̇² = (2g/ℓ)(cos θ - cos θ₀)`, and the quarter period as the first hitting time of the bottom of
+the swing, with the monotonicity of the descent, are proved in the companion module
+`SimplePendulum/ReleasedFromRest.lean`; turning the first integral into the quarter period as a
+definite integral remains open, along with the rest of the milestones below. Until then
 `periodFormula` is a definition, and the statements about it are statements about the elliptic
 integral.
 
@@ -146,10 +147,11 @@ TODO "Prove that `periodFormula θ₀` is the period of the motion of the simple
   `SimplePendulum.releasedFromRest_even`). The pointwise half of milestone 4, the energy first
   integral `θ̇² = (2g/ℓ)(cos θ - cos θ₀)`, is formalized in a further companion module,
   `SimplePendulum/ReleasedFromRest.lean`
-  (`SimplePendulum.sq_deriv_eq_of_isSolution_of_deriv_zero'`); remaining:
-  (3) the quarter period as the first hitting time of `θ = 0` by the motion released from rest,
-  which needs the monotonicity of the descent from `θ₀` to `0` — not yet formalized — as an
-  input;
+  (`SimplePendulum.sq_deriv_eq_of_isSolution_of_deriv_zero'`), and so is milestone 3, the
+  quarter period as the first hitting time of `θ = 0` by the motion released from rest together
+  with the monotonicity of the descent from `θ₀` to `0` (`SimplePendulum.quarterPeriod`,
+  `SimplePendulum.isLeast_quarterPeriod`, `SimplePendulum.quarterPeriod_eq_of_forall_pos`,
+  `SimplePendulum.strictAntiOn_angle_quarterPeriod`); remaining:
   (4) turning the pointwise energy first integral above into the quarter period as a definite
   integral, `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`, by a change of variables from time
   to the angle along the (monotonic) descent;
