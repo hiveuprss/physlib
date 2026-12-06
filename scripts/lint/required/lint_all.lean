@@ -12,7 +12,9 @@ def main (args : List String) : IO UInt32 := do
   println! styleLint.stdout
 
   println! "\x1b[36m(2/7) Building \x1b[0m"
-  let build ← IO.Process.output {cmd := "lake", args := #["build"]}
+  -- `pseudo_lint` and `theorem_lint` check PhyslibAlpha as well, and need its oleans.
+  -- `lake build` alone only builds the default targets (Physlib and QuantumInfo).
+  let build ← IO.Process.output {cmd := "lake", args := #["build", "Physlib", "QuantumInfo", "PhyslibAlpha"]}
   let mut failed := build.exitCode != 0
   if failed then
     IO.print build.stdout
