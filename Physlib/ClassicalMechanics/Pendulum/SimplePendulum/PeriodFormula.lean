@@ -6,6 +6,7 @@ Authors: Aadarsh Agarwal
 module
 
 public import Physlib.ClassicalMechanics.Pendulum.SimplePendulum.ReleasedFromRest
+public import Physlib.ClassicalMechanics.Pendulum.SimplePendulum.Solution
 public import Physlib.Mathematics.SpecialFunctions.EllipticIntegral
 public import Physlib.Mathematics.ForMathlib.Trigonometry.SinSq
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.InverseDeriv
@@ -34,18 +35,21 @@ amplitude it is the small-angle period `2π √(ℓ/g)`, it is continuous on `(-
 the small-angle period as the amplitude tends to zero, it is never below the small-angle
 period, it is strictly increasing in the amplitude on `[0, π)`, and it is at most
 `2π √(ℓ/g) / cos (θ₀/2)`. The formula is therefore not constant in the amplitude — the
-classical statement that the pendulum is not isochronous, once the identification below is
-proved — and the upper bound quantifies how it grows as the amplitude approaches the inverted
+classical statement that the pendulum is not isochronous, given the identification in section D
+— and the upper bound quantifies how it grows as the amplitude approaches the inverted
 position.
 
-Section C connects the formula to the motion. Along a solution released from rest at `θ₀`,
-`0 < θ₀ < π`, the quarter period — the first time the angle reaches the bottom of the swing — is
-the definite integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)` (proved in the companion
-module `SimplePendulum/ReleasedFromRest.lean` from the energy first integral and the monotone
-descent). This module carries out the substitution `sin (θ/2) = sin (θ₀/2) sin φ`, which shows
-that this improper integral converges and equals `√2 K(sin² (θ₀/2))`, so that `periodFormula θ₀`
-is four times the quarter period. That the motion is periodic with this period is the remaining
-milestone of the `TODO` after the definition.
+Sections C and D connect the formula to the motion. Along a solution released from rest at
+`θ₀`, `0 < θ₀ < π`, the quarter period — the first time the angle reaches the bottom of the
+swing — is the definite integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)` (proved in
+the companion module `SimplePendulum/ReleasedFromRest.lean` from the energy first integral and
+the monotone descent). Section C carries out the substitution `sin (θ/2) = sin (θ₀/2) sin φ`,
+which shows that this improper integral converges and equals `√2 K(sin² (θ₀/2))`, so that
+`periodFormula θ₀` is four times the quarter period. Section D uses the uniqueness of solutions
+and the symmetries of the equation of motion (the companion module
+`SimplePendulum/Solution.lean`) to show that the motion is periodic, with least positive period
+`periodFormula θ₀`. The motion is assumed to be a solution defined for all time: only local
+existence is formalized, and global existence is the `TODO` after the definition.
 
 ## ii. Key results
 
@@ -78,6 +82,12 @@ milestone of the `TODO` after the definition.
   `SimplePendulum.periodFormula_eq_four_mul_quarterPeriod`: along a solution released from rest
   at `0 < θ₀ < π`, the quarter period is `√(ℓ/g) K(sin² (θ₀/2))`, and `periodFormula θ₀` is four
   times it.
+- `SimplePendulum.angle_quarterPeriod_add_eq_neg` and
+  `SimplePendulum.angle_add_two_mul_quarterPeriod`: the motion is odd about the quarter period,
+  and half a period later the angle is reflected through the bottom of the swing.
+- `SimplePendulum.periodic_periodFormula` and `SimplePendulum.isLeast_periodFormula`: the motion
+  released from rest at `0 < θ₀ < π` is periodic, and `periodFormula θ₀` is its least positive
+  period.
 
 ## iii. Table of contents
 
@@ -90,6 +100,7 @@ milestone of the `TODO` after the definition.
 - C. The period formula as four times the quarter period
   - C.1. The substitution `sin (θ/2) = sin (θ₀/2) sin φ`
   - C.2. The quarter period and the period formula
+- D. The period of the motion released from rest
 
 ## iv. References
 
@@ -103,6 +114,8 @@ milestone of the `TODO` after the definition.
   period `smallAnglePeriod = 2π √(ℓ/g)`.
 * The module `Physlib.ClassicalMechanics.Pendulum.SimplePendulum.ReleasedFromRest`, for the
   quarter period and its expression as a definite integral.
+* The module `Physlib.ClassicalMechanics.Pendulum.SimplePendulum.Solution`, for the uniqueness of
+  solutions and the symmetries of the equation of motion.
 -/
 
 @[expose] public section
@@ -141,36 +154,20 @@ so nothing is claimed there.
 
 /-- The classical formula `4 √(ℓ/g) K(sin² (θ₀/2))` for the period of libration of the simple
   gravity pendulum with amplitude `θ₀` (Landau & Lifshitz, §11, Problem 1, where it is written
-  `T = 4 √(l/g) K(sin ½φ₀)` in the modulus convention). Its identification with the return
-  time of a solution of the nonlinear equation of motion is not yet formalized (see the
-  TODO). -/
+  `T = 4 √(l/g) K(sin ½φ₀)` in the modulus convention). It is the least positive period of
+  a solution of the nonlinear equation of motion released from rest at `θ₀`, for
+  `0 < θ₀ < π` (`isLeast_periodFormula`). -/
 noncomputable def periodFormula (θ₀ : ℝ) : ℝ :=
   4 * √(S.ℓ / S.g) * Real.completeEllipticK (Real.sin (θ₀ / 2) ^ 2)
 
-TODO "Prove that `periodFormula θ₀` is the period of the motion of the simple pendulum released
-  from rest at the amplitude `θ₀`, for `0 < θ₀ < π`. Milestones 1–2 — the uniqueness of the
-  smooth solutions of the equation of motion with given initial data, and the time-reversal
-  symmetry of the equation of motion, so that the motion released from rest is even in time and
-  its period is four times the time of descent to the bottom — are formalized in a companion
-  module, `SimplePendulum/Solution.lean` (`SimplePendulum.equationOfMotion_unique`,
-  `SimplePendulum.releasedFromRest_even`). The pointwise half of milestone 4, the energy first
-  integral `θ̇² = (2g/ℓ)(cos θ - cos θ₀)`, is formalized in a further companion module,
-  `SimplePendulum/ReleasedFromRest.lean`
-  (`SimplePendulum.sq_deriv_eq_of_isSolution_of_deriv_zero'`), and so is milestone 3, the
-  quarter period as the first hitting time of `θ = 0` by the motion released from rest together
-  with the monotonicity of the descent from `θ₀` to `0` (`SimplePendulum.quarterPeriod`,
-  `SimplePendulum.isLeast_quarterPeriod`, `SimplePendulum.quarterPeriod_eq_of_forall_pos`,
-  `SimplePendulum.strictAntiOn_angle_quarterPeriod`), and milestone 4, turning the energy first
-  integral into the quarter period as the definite integral
-  `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)` by a change of variables from time to the
-  angle along the descent (`SimplePendulum.quarterPeriod_eq_integral`). Milestone 5, the
-  substitution `sin (θ/2) = sin (θ₀/2) sin φ`, which transforms that integral into
-  `√(ℓ/g) completeEllipticK (sin² (θ₀/2))` and shows that the improper integral converges, is
-  formalized below (`SimplePendulum.integral_cos_sub_cos_rpow_eq`,
-  `SimplePendulum.periodFormula_eq_four_mul_quarterPeriod`); remaining:
-  (6) the assembly of (1)–(5) into the theorem that the motion released from rest at `θ₀` is
-  periodic with period `periodFormula θ₀`, which needs the motion to be defined for all time —
-  only local existence (`SimplePendulum.exists_local_solution`) is formalized so far."
+TODO "Prove that the simple pendulum has a solution defined for all time for every initial angle
+  and angular velocity. The identification of `periodFormula θ₀` with the period of the motion
+  released from rest at `θ₀`, `0 < θ₀ < π` (`SimplePendulum.isLeast_periodFormula`), is proved
+  for any solution defined for all time, but only local existence
+  (`SimplePendulum.exists_local_solution`) is formalized, so the existence of such a motion is
+  still a hypothesis. The phase-space vector field is globally Lipschitz
+  (`SimplePendulum.phaseVectorField_lipschitz`), so global existence should follow from the
+  global Picard–Lindelöf theorem."
 
 /-- The period formula is even in the amplitude, `periodFormula (-θ₀) = periodFormula θ₀`: its
   parameter `sin² (θ₀/2)` is even in `θ₀`. -/
@@ -246,8 +243,8 @@ of `K`. Both are restated as bundled `MonotoneOn` and `StrictMonoOn` facts on `[
 
 /-- The period formula is increasing in the amplitude on `[0, π)`: for `0 ≤ θ₁ ≤ θ₂ < π`,
   `periodFormula θ₁ ≤ periodFormula θ₂`. Classically this is the statement that the pendulum is
-  not isochronous — the period of libration grows with the amplitude — once `periodFormula` is
-  identified with the period (see the TODO). -/
+  not isochronous — the period of libration grows with the amplitude — given the identification
+  of `periodFormula` with the period (`isLeast_periodFormula`). -/
 lemma periodFormula_mono {θ₁ θ₂ : ℝ} (h0 : 0 ≤ θ₁) (h12 : θ₁ ≤ θ₂) (hπ : θ₂ < Real.pi) :
     S.periodFormula θ₁ ≤ S.periodFormula θ₂ := by
   have hπ0 := Real.pi_pos
@@ -503,9 +500,8 @@ lemma intervalIntegrable_cos_sub_cos_rpow {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : 
     Set.Ioo_subset_Ico_self
 
 /-- The substitution `sin (θ/2) = sin (θ₀/2) sin φ`: for `0 < θ₀ < π`,
-  `∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2) = √2 K(sin² (θ₀/2))`. This is milestone 5 of the
-  `TODO` after `periodFormula`; the convergence of the improper integral is
-  `intervalIntegrable_cos_sub_cos_rpow`. -/
+  `∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2) = √2 K(sin² (θ₀/2))`. The convergence of the
+  improper integral is `intervalIntegrable_cos_sub_cos_rpow`. -/
 lemma integral_cos_sub_cos_rpow_eq {θ₀ : ℝ} (h0 : 0 < θ₀) (hπ : θ₀ < π) :
     ∫ x in (0 : ℝ)..θ₀, (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)) =
       √2 * completeEllipticK (sin (θ₀ / 2) ^ 2) := by
@@ -555,6 +551,159 @@ lemma periodFormula_eq_four_mul_quarterPeriod
     S.periodFormula θ₀ = 4 * quarterPeriod θ := by
   rw [S.quarterPeriod_eq_sqrt_mul_completeEllipticK h hx0 hv0 hθ₀ hθ₀π, periodFormula]
   ring
+
+/-!
+
+## D. The period of the motion released from rest
+
+The motion released from rest at `θ₀`, `0 < θ₀ < π`, reaches the bottom of its swing at the
+quarter period `Q`. Reflected through the bottom and reversed in time about the instant `Q`, it
+is again a solution, with the same angle `0` and the same angular velocity at `Q`; by
+uniqueness, `θ (Q + s) = -θ (Q - s)`. Together with the evenness of the motion in time
+(`SimplePendulum.releasedFromRest_even`), half a period later the angle is reflected,
+`θ (t + 2Q) = -θ t`, and after a full period `4Q = periodFormula θ₀` it returns:
+the motion is periodic with period `periodFormula θ₀`. No smaller positive time is a period,
+since the angle is below `θ₀` at every instant of `(0, 4Q)`.
+
+As everywhere in this module, the motion is a solution defined for all time, given as a
+hypothesis: only local existence (`SimplePendulum.exists_local_solution`) is formalized.
+
+-/
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the motion is odd
+  about the quarter period `Q`: `θ (Q + s) = -θ (Q - s)`. Both sides are solutions with the
+  angle `0` and the same angular velocity at `s = 0`, so they agree by uniqueness. -/
+lemma angle_quarterPeriod_add_eq_neg
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) (s : Time) :
+    θ (⟨quarterPeriod θ⟩ + s) = -θ (⟨quarterPeriod θ⟩ - s) := by
+  set q : Time := ⟨quarterPeriod θ⟩ with hq_def
+  have hq : θ q = 0 := by
+    ext i
+    fin_cases i
+    simpa using S.angle_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+  have hx := isSolution_comp_add_const h q
+  have hy : S.IsSolution (fun t => -θ (-t + q)) := isSolution_neg (isSolution_comp_neg hx)
+  have h1 := deriv_comp_add_const_time θ q
+  have h2 : ∂ₜ (fun t => θ (-t + q)) 0 = -∂ₜ θ q := by
+    rw [Time.deriv_comp_neg (fun t => θ (t + q)) 0 (hx.contDiff.differentiable (by simp) _), h1]
+    simp
+  have h3 : ∂ₜ (fun t => -θ (-t + q)) 0 = ∂ₜ θ q := by
+    rw [show (fun t => -θ (-t + q)) = -(fun t => θ (-t + q)) from rfl, Time.deriv_neg, h2,
+      neg_neg]
+  have heq := IsSolution.eq_of_initial hx hy (by simp [hq]) (by rw [h1, h3]; simp)
+  have hs : θ (s + q) = -θ (-s + q) := congrFun heq s
+  rw [add_comm, hs, neg_add_eq_sub]
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, half a period after
+  any instant the angle is reflected through the bottom of the swing:
+  `θ (t + 2 quarterPeriod θ) = -θ t`. -/
+lemma angle_add_two_mul_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) (t : Time) :
+    θ (t + ⟨2 * quarterPeriod θ⟩) = -θ t := by
+  have hsym := S.angle_quarterPeriod_add_eq_neg h hx0 hv0 hθ₀ hθ₀π (t + ⟨quarterPeriod θ⟩)
+  have h1 : t + ⟨2 * quarterPeriod θ⟩ = ⟨quarterPeriod θ⟩ + (t + ⟨quarterPeriod θ⟩) := by
+    ext
+    simp only [Time.add_val]
+    ring
+  have h2 : (⟨quarterPeriod θ⟩ : Time) - (t + ⟨quarterPeriod θ⟩) = -t := by abel
+  rw [h1, hsym, h2, releasedFromRest_even h hv0]
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the motion is periodic
+  with period four times the quarter period. -/
+lemma periodic_four_mul_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    Function.Periodic θ ⟨4 * quarterPeriod θ⟩ := fun t => by
+  have h4 : t + ⟨4 * quarterPeriod θ⟩ =
+      (t + ⟨2 * quarterPeriod θ⟩) + ⟨2 * quarterPeriod θ⟩ := by
+    ext
+    simp only [Time.add_val]
+    ring
+  rw [h4, S.angle_add_two_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π,
+    S.angle_add_two_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π, neg_neg]
+
+/-- The period formula is a period of the motion: a pendulum released from rest at an angle
+  `θ₀` with `0 < θ₀ < π` returns to the same angle after every time `periodFormula θ₀`
+  (Landau & Lifshitz, §11, Problem 1). -/
+lemma periodic_periodFormula
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    Function.Periodic θ (S.periodFormula θ₀ : Time) := by
+  rw [S.periodFormula_eq_four_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π]
+  exact S.periodic_four_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the angle is
+  nonnegative on `[-Q, Q]`, `Q` the quarter period: on `[0, Q]` it descends from `θ₀` to `0`, and
+  the motion is even in time. -/
+lemma angle_nonneg_of_abs_le_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) {τ : ℝ}
+    (hτ : |τ| ≤ quarterPeriod θ) : 0 ≤ θ ⟨τ⟩ 0 := by
+  have key {σ : ℝ} (hσ : σ ∈ Set.Icc 0 (quarterPeriod θ)) : 0 ≤ θ ⟨σ⟩ 0 := by
+    rcases hσ.2.lt_or_eq with hlt | heq
+    · exact (S.angle_pos_of_lt_quarterPeriod h hx0 hv0 hθ₀ hθ₀π ⟨hσ.1, hlt⟩).le
+    · rw [heq, S.angle_quarterPeriod h hx0 hv0 hθ₀ hθ₀π]
+  rcases le_total 0 τ with h0 | h0
+  · exact key ⟨h0, (le_abs_self τ).trans hτ⟩
+  · have heven := releasedFromRest_even h hv0 ⟨-τ⟩
+    have hneg : -(⟨-τ⟩ : Time) = ⟨τ⟩ := by
+      ext
+      simp [Time.neg_val]
+    rw [hneg] at heven
+    rw [heven]
+    exact key ⟨by linarith, (neg_le_abs τ).trans hτ⟩
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the angle is strictly
+  below `θ₀` at every instant of `(0, 4Q)`, `Q` the quarter period: it descends strictly on
+  `(0, Q]`, is not positive on `[Q, 3Q]` by the oddness about `Q`, and on `[3Q, 4Q)` it retraces
+  the descent by periodicity and evenness. -/
+lemma angle_lt_of_mem_Ioo_four_mul_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) {τ : ℝ}
+    (hτ : τ ∈ Set.Ioo 0 (4 * quarterPeriod θ)) : θ ⟨τ⟩ 0 < θ₀ := by
+  set Q := quarterPeriod θ with hQ_def
+  have hQ := S.quarterPeriod_pos h hx0 hv0 hθ₀ hθ₀π
+  have hanti := S.strictAntiOn_angle_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+  have h0 : θ ⟨0⟩ 0 = θ₀ := by rw [show (⟨0⟩ : Time) = 0 from (Time.eq_zero_iff _).2 rfl, hx0]
+  have hdesc {σ : ℝ} (hσ : σ ∈ Set.Ioc 0 Q) : θ ⟨σ⟩ 0 < θ₀ := by
+    simpa only [h0] using hanti ⟨le_rfl, hQ.le⟩ ⟨hσ.1.le, hσ.2⟩ hσ.1
+  by_cases h1 : τ ≤ Q
+  · exact hdesc ⟨hτ.1, h1⟩
+  by_cases h3 : τ ≤ 3 * Q
+  · have hsym := S.angle_quarterPeriod_add_eq_neg h hx0 hv0 hθ₀ hθ₀π ⟨τ - Q⟩
+    have ha : (⟨Q⟩ : Time) + ⟨τ - Q⟩ = ⟨τ⟩ := by ext; simp [Time.add_val]
+    have hb : (⟨Q⟩ : Time) - ⟨τ - Q⟩ = ⟨2 * Q - τ⟩ := by ext; simp [Time.sub_val]; ring
+    rw [ha, hb] at hsym
+    rw [hsym, PiLp.neg_apply]
+    have := S.angle_nonneg_of_abs_le_quarterPeriod h hx0 hv0 hθ₀ hθ₀π (τ := 2 * Q - τ)
+      (abs_le.2 ⟨by linarith, by linarith⟩)
+    linarith
+  · have hper := S.periodic_four_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π ⟨τ - 4 * Q⟩
+    have ha : (⟨τ - 4 * Q⟩ : Time) + ⟨4 * Q⟩ = ⟨τ⟩ := by ext; simp [Time.add_val]
+    rw [ha] at hper
+    have heven := releasedFromRest_even h hv0 ⟨4 * Q - τ⟩
+    have hb : -(⟨4 * Q - τ⟩ : Time) = ⟨τ - 4 * Q⟩ := by ext; simp [Time.neg_val]
+    rw [hb] at heven
+    rw [hper, heven]
+    exact hdesc ⟨by linarith [hτ.2], by linarith⟩
+
+/-- The period formula is the period of the motion: for a pendulum released from rest at an
+  angle `θ₀` with `0 < θ₀ < π`, `periodFormula θ₀` is the least positive period of the motion
+  (Landau & Lifshitz, §11, Problem 1). A smaller positive period `T` would bring the angle back
+  to `θ₀` at the instant `T`, while it is below `θ₀` throughout `(0, periodFormula θ₀)`. -/
+lemma isLeast_periodFormula
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    IsLeast {T : ℝ | 0 < T ∧ Function.Periodic θ (T : Time)} (S.periodFormula θ₀) := by
+  refine ⟨⟨S.periodFormula_pos (Real.sin_half_sq_lt_one (by rwa [abs_of_pos hθ₀])),
+    S.periodic_periodFormula h hx0 hv0 hθ₀ hθ₀π⟩, fun T ⟨hT, hper⟩ => not_lt.1 fun hlt => ?_⟩
+  rw [S.periodFormula_eq_four_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π] at hlt
+  have hlt' := S.angle_lt_of_mem_Ioo_four_mul_quarterPeriod h hx0 hv0 hθ₀ hθ₀π ⟨hT, hlt⟩
+  have hT0 : θ ⟨T⟩ = θ 0 := by simpa using hper 0
+  rw [hT0, hx0] at hlt'
+  exact lt_irrefl _ hlt'
 
 end SimplePendulum
 

@@ -50,6 +50,8 @@ the time since release.
 - `SimplePendulum.isSolution_comp_neg` proves that the time reversal `t ↦ θ (-t)` of a solution
   is a solution, and `SimplePendulum.releasedFromRest_even` that a solution released from rest is
   an even function of time.
+- `SimplePendulum.isSolution_comp_add_const` and `SimplePendulum.isSolution_neg` prove that the
+  time translation `t ↦ θ (t + c)` and the reflection `t ↦ -θ t` of a solution are solutions.
 - `SimplePendulum.exists_local_solution` proves, from the Picard–Lindelöf theorem, that for any
   initial angle and angular velocity there is a curve with that initial data, differentiable
   together with its velocity and satisfying the equation of motion at all times within some
@@ -67,6 +69,7 @@ the time since release.
 - D. Time-reversal symmetry
   - D.1. Time reversal of solutions
   - D.2. Motions released from rest
+  - D.3. Time translation and reflection of the angle
 - E. Local existence
   - E.1. Smoothness of the phase-space vector field
   - E.2. Local existence of solutions
@@ -286,6 +289,45 @@ lemma releasedFromRest_even {S : SimplePendulum} {θ : Time → EuclideanSpace �
   apply congrFun (IsSolution.eq_of_initial (isSolution_comp_neg h) h _ _) t
   · rw [neg_zero]
   · rw [Time.deriv_comp_neg θ 0 (h.contDiff.differentiable (by simp) _), neg_zero, hv, neg_zero]
+
+/-!
+
+### D.3. Time translation and reflection of the angle
+
+The equation of motion does not depend on the instant at which it is read, so translating a
+solution in time gives a solution; and the torque `-m g ℓ sin θ` is odd in the angle, so
+reflecting a solution through the bottom of the swing, `θ ↦ -θ`, gives a solution as well.
+
+-/
+
+/-- The time derivative commutes with a translation of time: the derivative of `t ↦ f (t + c)`
+  at `t` is the derivative of `f` at `t + c`. -/
+lemma deriv_comp_add_const_time {M : Type} [NormedAddCommGroup M] [NormedSpace ℝ M]
+    (f : Time → M) (c : Time) : ∂ₜ (fun t => f (t + c)) = fun t => ∂ₜ f (t + c) := by
+  funext t
+  simp only [Time.deriv_eq]
+  rw [fderiv_comp_add_right]
+
+/-- The time translation `t ↦ θ (t + c)` of a solution of the simple pendulum is a solution: the
+  equation of motion holds at every instant. -/
+lemma isSolution_comp_add_const {S : SimplePendulum} {θ : Time → EuclideanSpace ℝ (Fin 1)}
+    (h : S.IsSolution θ) (c : Time) : S.IsSolution (fun t => θ (t + c)) := by
+  refine ⟨h.contDiff.comp (contDiff_id.add contDiff_const), fun t => ?_⟩
+  rw [deriv_comp_add_const_time, deriv_comp_add_const_time]
+  exact h.equationOfMotion (t + c)
+
+/-- The reflection `t ↦ -θ t` of a solution of the simple pendulum through the bottom of the
+  swing is a solution: the torque is odd in the angle. -/
+lemma isSolution_neg {S : SimplePendulum} {θ : Time → EuclideanSpace ℝ (Fin 1)}
+    (h : S.IsSolution θ) : S.IsSolution (fun t => -θ t) := by
+  refine ⟨h.contDiff.neg, (S.equationOfMotion_iff_scalar _).2 fun t => ?_⟩
+  have hd : ∂ₜ (fun t => -θ t) = fun t => -∂ₜ θ t := funext fun _ => Time.deriv_neg θ
+  have hd2 : ∂ₜ (fun t => -∂ₜ θ t) = fun t => -∂ₜ (∂ₜ θ) t :=
+    funext fun _ => Time.deriv_neg (∂ₜ θ)
+  have hEOM := (S.equationOfMotion_iff_scalar θ).1 h.equationOfMotion t
+  rw [hd, hd2]
+  simp only [PiLp.neg_apply, Real.sin_neg]
+  linarith
 
 /-!
 

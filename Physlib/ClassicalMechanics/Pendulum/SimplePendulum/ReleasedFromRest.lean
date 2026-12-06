@@ -15,9 +15,9 @@ public import Physlib.ClassicalMechanics.Pendulum.SimplePendulum.SmallAngle
 This module collects what is known about the simple pendulum released from rest at an angle
 `θ₀`, across both the exact nonlinear dynamics and the small-angle approximation.
 
-For the exact equation of motion, this module begins the identification of
-`SimplePendulum.periodFormula` with the actual period of the nonlinear pendulum, the theorem
-left open by `Physlib.ClassicalMechanics.Pendulum.SimplePendulum.PeriodFormula`. The classical
+For the exact equation of motion, this module carries out the first steps of the identification
+of `SimplePendulum.periodFormula` with the actual period of the nonlinear pendulum, completed in
+`Physlib.ClassicalMechanics.Pendulum.SimplePendulum.PeriodFormula`. The classical
 argument (Landau & Lifshitz, §11, Problem 1) starts from the energy first integral: multiplying
 the equation of motion by the angular velocity and integrating once, using energy conservation,
 gives `θ̇² = (2g/ℓ)(cos θ - cos θ₀)` along a solution released from rest at the angle `θ₀`. That
@@ -27,8 +27,8 @@ velocity vanishes. When `0 < θ₀ < π`, the angular acceleration `-ω² sin θ
 angle is positive, so the descent from `θ₀` is strictly monotone and reaches the bottom `θ = 0`
 in finite time; the first such time is the quarter period, characterized here as a first hitting
 time. Changing variables from time to angle along this descent turns the quarter period into
-the definite integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`. See the module docstring
-of `PeriodFormula` for the remaining milestones.
+the definite integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`. The module `PeriodFormula`
+evaluates this integral and shows that the motion is periodic with period `periodFormula θ₀`.
 
 For the small-angle approximation, this module also records the linearized motion released from
 rest, the cosine `θ₀ cos (ω t)`: its identification with the small-angle trajectory of the
@@ -352,9 +352,8 @@ lemma exists_angle_nonpos_of_isSolution_of_deriv_zero
   `τ ≥ 0` at which the angle vanishes, defined as the infimum of the nonnegative zeros of the
   angle. For a solution released from rest at an angle `θ₀` with `0 < θ₀ < π` this infimum is
   attained and positive, and it is the first hitting time of the bottom of the swing
-  (`isLeast_quarterPeriod`, `quarterPeriod_eq_of_forall_pos`); its identification with a
-  quarter of the period `periodFormula θ₀` is the subject of the `TODO` in
-  `SimplePendulum.PeriodFormula`. -/
+  (`isLeast_quarterPeriod`, `quarterPeriod_eq_of_forall_pos`); it is a quarter of the period
+  `periodFormula θ₀` (`SimplePendulum.periodFormula_eq_four_mul_quarterPeriod`). -/
 noncomputable def quarterPeriod (θ : Time → EuclideanSpace ℝ (Fin 1)) : ℝ :=
   sInf {τ : ℝ | 0 ≤ τ ∧ θ ⟨τ⟩ 0 = 0}
 
@@ -572,8 +571,7 @@ lemma sqrt_ℓ_div_two_g_mul_sqrt_two_mul_ω : √(S.ℓ / (2 * S.g)) * (√2 * 
 /-- The quarter period as a definite integral over the angle: for a pendulum released from rest
   at an angle `θ₀` with `0 < θ₀ < π`,
   `quarterPeriod θ = √(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`
-  (Landau & Lifshitz, §11, Problem 1). This is milestone 4 of the `TODO` in
-  `SimplePendulum.PeriodFormula`. -/
+  (Landau & Lifshitz, §11, Problem 1). -/
 lemma quarterPeriod_eq_integral
     {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
     (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < π) :
