@@ -26,7 +26,9 @@ with continuity to show that `|θ| ≤ |θ₀|` at all times, with equality exac
 velocity vanishes. When `0 < θ₀ < π`, the angular acceleration `-ω² sin θ` is negative while the
 angle is positive, so the descent from `θ₀` is strictly monotone and reaches the bottom `θ = 0`
 in finite time; the first such time is the quarter period, characterized here as a first hitting
-time. See the module docstring of `PeriodFormula` for the remaining milestones.
+time. Changing variables from time to angle along this descent turns the quarter period into
+the definite integral `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`. See the module docstring
+of `PeriodFormula` for the remaining milestones.
 
 For the small-angle approximation, this module also records the linearized motion released from
 rest, the cosine `θ₀ cos (ω t)`: its identification with the small-angle trajectory of the
@@ -61,6 +63,11 @@ period.
   `θ = 0`, `SimplePendulum.strictAntiOn_angle_quarterPeriod` and
   `SimplePendulum.deriv_neg_of_mem_Ioc_quarterPeriod` record the monotone descent up to it, and
   `SimplePendulum.deriv_quarterPeriod` the angular velocity `-2 ω sin (θ₀/2)` at the bottom.
+- `SimplePendulum.quarterPeriod_eq_integral`: the quarter period is
+  `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`, by the change of variables from time to angle
+  along the descent (`SimplePendulum.image_angle_Ioc_quarterPeriod`,
+  `SimplePendulum.abs_deriv_mul_rpow_eq_of_abs_lt`,
+  `SimplePendulum.setIntegral_Ico_rpow_eq_quarterPeriod`).
 - `SimplePendulum.releasedFromRest` is the small-angle motion released from rest at angle `θ₀`,
   the cosine `θ₀ cos (ω t)`, identified with the small-angle trajectory of the corresponding
   initial data by `releasedFromRest_eq`, with its initial data recorded by
@@ -73,6 +80,7 @@ period.
   - A.1. The energy first integral
   - A.2. Amplitude bound and turning points
   - A.3. The descent and the quarter period
+  - A.4. The quarter period as a definite integral
 - B. The linearized motion released from rest
   - B.1. The motion and its identification with the small-angle trajectory
   - B.2. Initial data and dynamics
@@ -459,6 +467,122 @@ lemma deriv_quarterPeriod
     rw [neg_sq, hsq]
     ring
   linarith [(pow_left_inj₀ (neg_pos.2 hneg).le hpos.le two_ne_zero).1 hsq']
+
+/-!
+
+### A.4. The quarter period as a definite integral
+
+The energy first integral gives the speed of the descent as a function of the angle alone:
+`|θ̇| = √2 ω √(cos θ - cos θ₀)` whenever `|θ| < |θ₀|`. On `(0, quarterPeriod θ]` the descent is
+strictly monotone and sweeps out the angles `[0, θ₀)`, so the change of variables from time to
+angle (the one-dimensional change of variables formula
+`integral_image_eq_integral_abs_deriv_smul`, which asks only for injectivity and a derivative,
+not for integrability) turns the length of that time interval into an integral over the angle:
+
+`quarterPeriod θ = √(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`.
+
+The integrand blows up at the turning point `θ = θ₀`, so the integral is improper there; the
+change of variables formula also transfers integrability, and the integral converges because the
+time it measures is finite.
+
+-/
+
+/-- For a pendulum released from rest at an angle `θ₀` with `|θ₀| < π`, at any instant where the
+  angle is strictly inside the amplitude, `|θ| < |θ₀|`, the speed of the motion times
+  `(cos θ - cos θ₀)^(-1/2)` is the constant `√2 ω`: by the energy first integral
+  `θ̇² = 2 ω² (cos θ - cos θ₀)`, with `cos θ - cos θ₀ > 0` there. -/
+lemma abs_deriv_mul_rpow_eq_of_abs_lt
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : |θ₀| < π) {t : Time} (ht : |θ t 0| < |θ₀|) :
+    |∂ₜ θ t 0| * (cos (θ t 0) - cos θ₀) ^ (-(1 / 2 : ℝ)) = √2 * S.ω := by
+  have hc : 0 < cos (θ t 0) - cos θ₀ := by
+    rw [sub_pos, ← cos_abs (θ t 0), ← cos_abs θ₀]
+    exact cos_lt_cos_of_nonneg_of_le_pi (abs_nonneg _) hθ₀.le ht
+  have hlhs : 0 ≤ |∂ₜ θ t 0| * (cos (θ t 0) - cos θ₀) ^ (-(1 / 2 : ℝ)) :=
+    mul_nonneg (abs_nonneg _) (rpow_nonneg hc.le _)
+  refine (pow_left_inj₀ hlhs (mul_nonneg (sqrt_nonneg _) S.ω_pos.le) two_ne_zero).1 ?_
+  have hr : ((cos (θ t 0) - cos θ₀) ^ (-(1 / 2 : ℝ))) ^ 2 = (cos (θ t 0) - cos θ₀)⁻¹ := by
+    rw [← rpow_natCast, ← rpow_mul hc.le]
+    norm_num [rpow_neg_one]
+  rw [mul_pow, mul_pow, sq_abs, hr, S.sq_deriv_eq_of_isSolution_of_deriv_zero h hx0 hv0 t,
+    sq_sqrt zero_le_two]
+  field_simp
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the descent on
+  `(0, quarterPeriod θ]` sweeps out exactly the angles `[0, θ₀)`: it is strictly decreasing from
+  `θ₀` at time `0` to `0` at the quarter period, and continuous. -/
+lemma image_angle_Ioc_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < π) :
+    (fun σ : ℝ => θ ⟨σ⟩ 0) '' Set.Ioc 0 (quarterPeriod θ) = Set.Ico 0 θ₀ := by
+  have hanti := S.strictAntiOn_angle_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+  have hQ := S.quarterPeriod_pos h hx0 hv0 hθ₀ hθ₀π
+  have hzero := S.angle_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+  have h0 : θ ⟨0⟩ 0 = θ₀ := by rw [show (⟨0⟩ : Time) = 0 from (Time.eq_zero_iff _).2 rfl, hx0]
+  ext y
+  constructor
+  · rintro ⟨τ, hτ, rfl⟩
+    refine ⟨?_, ?_⟩
+    · simpa only [hzero] using hanti.antitoneOn ⟨hτ.1.le, hτ.2⟩ ⟨hQ.le, le_rfl⟩ hτ.2
+    · simpa only [h0] using hanti ⟨le_rfl, hQ.le⟩ ⟨hτ.1.le, hτ.2⟩ hτ.1
+  · rintro ⟨hy0, hyθ⟩
+    have hcont : ContinuousOn (fun σ : ℝ => θ ⟨σ⟩ 0) (Set.Icc 0 (quarterPeriod θ)) :=
+      fun σ _ => (S.hasDerivAt_angle_of_isSolution h σ).continuousAt.continuousWithinAt
+    obtain ⟨τ, hτ, hτy⟩ := intermediate_value_Icc' hQ.le hcont
+      (show y ∈ Set.Icc (θ ⟨quarterPeriod θ⟩ 0) (θ ⟨0⟩ 0) by rw [hzero, h0]; exact ⟨hy0, hyθ.le⟩)
+    refine ⟨τ, ⟨hτ.1.lt_of_ne fun h' => ?_, hτ.2⟩, hτy⟩
+    rw [← h'] at hτy
+    change θ ⟨0⟩ 0 = y at hτy
+    rw [h0] at hτy
+    exact hyθ.ne' hτy
+
+/-- For a pendulum released from rest at an angle `θ₀` with `0 < θ₀ < π`, the integral of
+  `(cos θ - cos θ₀)^(-1/2)` over the angles `[0, θ₀)` swept out by the descent is
+  `√2 ω quarterPeriod θ`: the change of variables from time to angle along the descent, whose
+  Jacobian `|θ̇|` turns the integrand into the constant `√2 ω`
+  (`abs_deriv_mul_rpow_eq_of_abs_lt`). -/
+lemma setIntegral_Ico_rpow_eq_quarterPeriod
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < π) :
+    ∫ x in Set.Ico 0 θ₀, (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)) =
+      √2 * S.ω * quarterPeriod θ := by
+  have hanti := S.strictAntiOn_angle_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+  have himg := S.image_angle_Ioc_quarterPeriod h hx0 hv0 hθ₀ hθ₀π
+  have hQ := S.quarterPeriod_pos h hx0 hv0 hθ₀ hθ₀π
+  have hjac := MeasureTheory.integral_image_eq_integral_abs_deriv_smul measurableSet_Ioc
+    (fun σ _ => (S.hasDerivAt_angle_of_isSolution h σ).hasDerivWithinAt)
+    (hanti.injOn.mono Set.Ioc_subset_Icc_self)
+    (fun x : ℝ => (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)))
+  rw [himg] at hjac
+  rw [hjac, MeasureTheory.setIntegral_congr_fun measurableSet_Ioc (g := fun _ => √2 * S.ω)
+    fun σ hσ => ?_]
+  · simp [Real.volume_real_Ioc, hQ.le, mul_comm]
+  have hσ' : θ ⟨σ⟩ 0 ∈ Set.Ico 0 θ₀ := himg ▸ Set.mem_image_of_mem _ hσ
+  exact S.abs_deriv_mul_rpow_eq_of_abs_lt h hx0 hv0 (by rwa [abs_of_pos hθ₀])
+    (by rw [abs_of_nonneg hσ'.1, abs_of_pos hθ₀]; exact hσ'.2)
+
+/-- `√(ℓ/(2g))` is the reciprocal of `√2 ω`, with `ω = √(g/ℓ)`. -/
+lemma sqrt_ℓ_div_two_g_mul_sqrt_two_mul_ω : √(S.ℓ / (2 * S.g)) * (√2 * S.ω) = 1 := by
+  have := S.ℓ_ne_zero
+  have := S.g_ne_zero
+  rw [show S.ω = √(S.g / S.ℓ) from rfl, ← sqrt_mul zero_le_two,
+    ← sqrt_mul (div_nonneg S.ℓ_pos.le (by linarith [S.g_pos])),
+    show S.ℓ / (2 * S.g) * (2 * (S.g / S.ℓ)) = 1 by field_simp, sqrt_one]
+
+/-- The quarter period as a definite integral over the angle: for a pendulum released from rest
+  at an angle `θ₀` with `0 < θ₀ < π`,
+  `quarterPeriod θ = √(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`
+  (Landau & Lifshitz, §11, Problem 1). This is milestone 4 of the `TODO` in
+  `SimplePendulum.PeriodFormula`. -/
+lemma quarterPeriod_eq_integral
+    {θ : Time → EuclideanSpace ℝ (Fin 1)} {θ₀ : ℝ} (h : S.IsSolution θ) (hx0 : θ 0 0 = θ₀)
+    (hv0 : ∂ₜ θ 0 = 0) (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < π) :
+    quarterPeriod θ =
+      √(S.ℓ / (2 * S.g)) * ∫ x in (0 : ℝ)..θ₀, (cos x - cos θ₀) ^ (-(1 / 2 : ℝ)) := by
+  rw [intervalIntegral.integral_of_le hθ₀.le, MeasureTheory.integral_Ioc_eq_integral_Ioo,
+    ← MeasureTheory.integral_Ico_eq_integral_Ioo,
+    S.setIntegral_Ico_rpow_eq_quarterPeriod h hx0 hv0 hθ₀ hθ₀π,
+    ← mul_assoc, S.sqrt_ℓ_div_two_g_mul_sqrt_two_mul_ω, one_mul]
 
 /-!
 
