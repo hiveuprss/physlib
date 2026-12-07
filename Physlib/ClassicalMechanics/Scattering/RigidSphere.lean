@@ -6,6 +6,7 @@ Authors: Joseph Tooby-Smith
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+public import Mathlib.Geometry.Euclidean.Angle.Unoriented.Basic
 /-!
 
 # Scattering off a perfectly rigid sphere
@@ -17,6 +18,11 @@ of radius `a` (when `b ≤ a`) and is reflected elastically: the angle of reflec
 angle of incidence `φ₀`, measured from the normal at the point of impact, and `sin φ₀ = b / a`.
 The particle is therefore deflected through the scattering angle `χ = π - 2 φ₀`. Inverting,
 the impact parameter that produces the scattering angle `χ ∈ [0, π]` is `b = a cos (χ / 2)`.
+As the impact parameter grows from `0` to `a` the scattering angle falls strictly from `π` to
+`0`, and every angle in `[0, π]` occurs. The final section derives the scattering angle from the
+reflection law itself: in the plane of the scattering, the reflected velocity is the mirror
+reflection of the incoming velocity in the tangent line to the sphere at the point of impact,
+and the angle between the two velocities is `χ`.
 
 The differential cross section for scattering into angles between `χ` and `χ + dχ` is
 `dσ = 2π b |db/dχ| dχ`, which here is `(π a² / 2) sin χ dχ`. Per unit solid angle
@@ -31,6 +37,9 @@ all angles gives the total cross section `π a²`, the geometric cross section o
 - `RigidSphere.strictAntiOn_scatteringAngle`: the scattering angle decreases strictly as the
   impact parameter goes from `0` to `a`, and `RigidSphere.image_scatteringAngle` shows that its
   range is all of `[0, π]`.
+- `RigidSphere.angle_incomingVelocity_reflectedVelocity`: the angle between the incoming velocity
+  and the velocity after mirror reflection at the sphere, `reflectedVelocity v b`, is
+  `scatteringAngle b`, for `0 ≤ b ≤ a` and speed `v > 0`.
 - `RigidSphere.differentialCrossSection_eq`: `dσ/dχ = (π a² / 2) sin χ`.
 - `RigidSphere.differentialCrossSection_div_solidAngle`: `dσ/dΩ = a² / 4`, independent of the
   angle.
@@ -42,6 +51,7 @@ all angles gives the total cross section `π a²`, the geometric cross section o
 - B. The scattering angle and the impact parameter
 - C. The differential cross section
 - D. The total cross section
+- E. The scattering angle from the reflection law
 
 ## iv. References
 
@@ -52,7 +62,7 @@ all angles gives the total cross section `π a²`, the geometric cross section o
 
 namespace ClassicalMechanics
 
-open Real
+open Real InnerProductGeometry InnerProductSpace
 
 /-!
 
@@ -78,10 +88,9 @@ A particle with impact parameter `0 ≤ b ≤ a` meets the sphere at the angle o
 `φ₀ = arcsin (b / a)` from the normal and leaves at the same angle on the other side of it, so
 its direction turns through `π - 2 φ₀`.
 
-This relation is the input of the derivation here, not a definition built from the reflection
-law of the velocity: the geometry is recorded in the definition `scatteringAngle` through
-`arcsin`. As the impact parameter grows from `0` to `a`, the scattering angle falls strictly
-from `π` to `0`, and every angle between them occurs.
+This is the reflection law in angle form; section E derives it from the reflection of the
+velocity vector at the sphere. As the impact parameter grows from `0` to `a`, the scattering
+angle falls strictly from `π` to `0`, and every angle between them occurs.
 
 -/
 
@@ -216,6 +225,136 @@ lemma integral_differentialCrossSection :
     S.differentialCrossSection_eq (by rwa [Set.uIcc_of_le pi_pos.le] at hχ),
     intervalIntegral.integral_const_mul, integral_sin, cos_pi, cos_zero]
   ring
+
+/-!
+
+## E. The scattering angle from the reflection law
+
+The scattering angle `χ = π - 2 arcsin (b / a)` of section B is the angle read off the mirror
+reflection of the particle at the sphere. The scattering takes place in a plane containing the
+particle's trajectory and the centre of the sphere, modelled as `EuclideanSpace ℝ (Fin 2)`. The
+particle moves in the `+x` direction at height `b`, so it meets the sphere at
+`(-√(a² - b²), b)`. At that point the outward normal is the radial direction, and the reflected
+velocity is the reflection of the incoming velocity in the tangent line. Its angle with the
+incoming velocity, Mathlib's `InnerProductGeometry.angle`, is `scatteringAngle b`.
+
+-/
+
+/-- The plane of the scattering: the particle's trajectory and the centre of the sphere lie in
+  it, and it is modelled as `EuclideanSpace ℝ (Fin 2)`. -/
+abbrev Plane := EuclideanSpace ℝ (Fin 2)
+
+/-- The incoming velocity of a particle moving in the `+x` direction with speed `v`. -/
+noncomputable def incomingVelocity (v : ℝ) : Plane := v • EuclideanSpace.single 0 1
+
+/-- The point at which a particle with impact parameter `b` first meets the sphere. -/
+noncomputable def impactPoint (b : ℝ) : Plane :=
+  !₂[-√(S.a ^ 2 - b ^ 2), b]
+
+/-- The outward normal to the sphere at the point of impact. -/
+noncomputable def impactNormal (b : ℝ) : Plane := S.a⁻¹ • S.impactPoint b
+
+/-- The velocity of a particle with incoming speed `v` and impact parameter `b` after elastic
+  reflection at the sphere: the mirror reflection of the incoming velocity in the tangent line
+  to the sphere at the point of impact, the orthogonal complement of the normal. -/
+noncomputable def reflectedVelocity (v b : ℝ) : Plane :=
+  (ℝ ∙ S.impactNormal b).orthogonal.reflection (incomingVelocity v)
+
+/-- The point of impact lies on the sphere, for `0 ≤ b ≤ a`. -/
+lemma norm_impactPoint {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) : ‖S.impactPoint b‖ = S.a := by
+  rw [EuclideanSpace.norm_eq]
+  simp only [Fin.sum_univ_two, impactPoint, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Real.norm_eq_abs, sq_abs, neg_sq]
+  rw [Real.sq_sqrt (by nlinarith [hb.1, hb.2, S.a_pos])]
+  rw [show S.a ^ 2 - b ^ 2 + b ^ 2 = S.a ^ 2 by ring, Real.sqrt_sq S.a_pos.le]
+
+/-- The outward normal at the point of impact is a unit vector, for `0 ≤ b ≤ a`. -/
+lemma norm_impactNormal {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) : ‖S.impactNormal b‖ = 1 := by
+  rw [impactNormal, norm_smul, norm_inv, Real.norm_eq_abs, abs_of_pos S.a_pos,
+    S.norm_impactPoint hb, inv_mul_cancel₀ S.a_pos.ne']
+
+/-- The reflection law in coordinates: the reflected velocity is the incoming velocity minus
+  twice its component along the normal. -/
+lemma reflectedVelocity_eq {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) (v : ℝ) :
+    S.reflectedVelocity v b = incomingVelocity v -
+      (2 * ⟪S.impactNormal b, incomingVelocity v⟫_ℝ) • S.impactNormal b := by
+  have hn : ‖S.impactNormal b‖ ^ 2 = 1 := by rw [S.norm_impactNormal hb, one_pow]
+  rw [reflectedVelocity, Submodule.reflection_apply, Submodule.starProjection_orthogonal_val,
+    Submodule.starProjection_singleton, hn]
+  module
+
+/-- The component of the incoming velocity along the outward normal. -/
+lemma inner_impactNormal_incomingVelocity (v b : ℝ) :
+    ⟪S.impactNormal b, incomingVelocity v⟫_ℝ = -(v / S.a) * √(S.a ^ 2 - b ^ 2) := by
+  rw [impactNormal, impactPoint, incomingVelocity, real_inner_smul_left, real_inner_smul_right,
+    EuclideanSpace.inner_single_right]
+  simp only [Fin.isValue, Matrix.cons_val_zero, conj_trivial, mul_neg, one_mul, neg_mul, neg_inj]
+  ring
+
+/-- The reflected velocity of a particle with impact parameter `b ∈ [0, a]`:
+  `v (2 (b/a)² - 1, 2 (b/a) √(a² - b²)/a)`. -/
+lemma reflectedVelocity_eq_smul {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) (v : ℝ) :
+    S.reflectedVelocity v b =
+      v • !₂[2 * (b / S.a) ^ 2 - 1, 2 * (b / S.a) * (√(S.a ^ 2 - b ^ 2) / S.a)] := by
+  have ha := S.a_pos
+  have hab : 0 ≤ S.a ^ 2 - b ^ 2 := by nlinarith [hb.1, hb.2]
+  have hs2 : √(S.a ^ 2 - b ^ 2) ^ 2 = S.a ^ 2 - b ^ 2 := Real.sq_sqrt hab
+  rw [S.reflectedVelocity_eq hb, S.inner_impactNormal_incomingVelocity]
+  ext i
+  fin_cases i
+  all_goals simp [incomingVelocity, impactNormal, impactPoint]; field_simp
+  linear_combination (-2 * v) * hs2
+
+/-- The incoming velocity has speed `|v|`. -/
+lemma norm_incomingVelocity (v : ℝ) : ‖incomingVelocity v‖ = |v| := by
+  rw [incomingVelocity, norm_smul, PiLp.norm_single, norm_one, mul_one, Real.norm_eq_abs]
+
+/-- The reflection is elastic: the reflected velocity has the same speed `|v|`, for
+  `b ∈ [0, a]`. -/
+lemma norm_reflectedVelocity {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) (v : ℝ) :
+    ‖S.reflectedVelocity v b‖ = |v| := by
+  have ha := S.a_pos
+  have hab : 0 ≤ S.a ^ 2 - b ^ 2 := by nlinarith [hb.1, hb.2]
+  have hs2 : √(S.a ^ 2 - b ^ 2) ^ 2 = S.a ^ 2 - b ^ 2 := Real.sq_sqrt hab
+  have hunit : (2 * (b / S.a) ^ 2 - 1) ^ 2 + (2 * (b / S.a) * (√(S.a ^ 2 - b ^ 2) / S.a)) ^ 2
+      = 1 := by
+    field_simp [ha.ne']
+    linear_combination (4 * b ^ 2) * hs2
+  rw [S.reflectedVelocity_eq_smul hb, norm_smul, Real.norm_eq_abs, EuclideanSpace.norm_eq]
+  simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one, Real.norm_eq_abs,
+    sq_abs]
+  rw [hunit]
+  simp
+
+/-- **The scattering angle from the reflection law.** The angle between the incoming and the
+  reflected velocity of a particle with impact parameter `b ∈ [0, a]` and speed `v > 0` is
+  `scatteringAngle b = π - 2 arcsin (b / a)`. -/
+lemma angle_incomingVelocity_reflectedVelocity {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) {v : ℝ}
+    (hv : 0 < v) :
+    angle (incomingVelocity v) (S.reflectedVelocity v b) = S.scatteringAngle b := by
+  have ha := S.a_pos
+  have hcos : cos (angle (incomingVelocity v) (S.reflectedVelocity v b)) =
+      cos (S.scatteringAngle b) := by
+    rw [cos_angle, norm_incomingVelocity, S.norm_reflectedVelocity hb, abs_of_pos hv,
+      S.reflectedVelocity_eq_smul hb, scatteringAngle, Real.cos_pi_sub, Real.cos_two_mul',
+      Real.sin_arcsin (by rw [le_div_iff₀ ha]; linarith [hb.1])
+        (by rw [div_le_iff₀ ha]; linarith [hb.2])]
+    simp only [incomingVelocity, PiLp.inner_apply, Fin.sum_univ_two,
+      PiLp.smul_apply, smul_eq_mul, PiLp.single_apply, Matrix.cons_val_zero]
+    simp only [↓reduceIte, mul_one, RCLike.inner_apply, conj_trivial, Fin.isValue, one_ne_zero,
+      mul_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one, add_zero, neg_sub]
+    have hsa : sin (arcsin (b / S.a)) = b / S.a :=
+      Real.sin_arcsin (by rw [le_div_iff₀ ha]; linarith [hb.1])
+        (by rw [div_le_iff₀ ha]; linarith [hb.2])
+    have hpy := Real.sin_sq_add_cos_sq (arcsin (b / S.a))
+    rw [hsa] at hpy
+    field_simp at hpy ⊢
+    linarith
+
+  have h1 := angle_nonneg (incomingVelocity v) (S.reflectedVelocity v b)
+  have h2 := angle_le_pi (incomingVelocity v) (S.reflectedVelocity v b)
+  have h3 := S.scatteringAngle_mem_Icc hb
+  exact Real.injOn_cos ⟨h1, h2⟩ ⟨h3.1, h3.2⟩ hcos
 
 end RigidSphere
 
