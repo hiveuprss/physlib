@@ -7,6 +7,7 @@ module
 
 public import Physlib.ClassicalMechanics.Pendulum.SimplePendulum.Basic
 public import Mathlib.Analysis.ODE.ExistUnique
+public import Mathlib.Geometry.Manifold.IntegralCurve.UniformTime
 /-!
 
 # Existence and uniqueness of the solutions of the simple pendulum
@@ -19,8 +20,7 @@ harmonic oscillator it has no solution in closed elementary form. Whatever is to
 on the general theory of ordinary differential equations rather than on an explicit formula. This
 module supplies that foundation: two smooth solutions of the equation of motion with the same
 initial angle and the same initial angular velocity coincide for all time, and for any initial
-angle and angular velocity there is a curve with that initial data satisfying the equation of
-motion on some interval of time about the initial instant.
+angle and angular velocity there is a solution with that initial data defined for all time.
 
 The argument is the one used for the damped harmonic oscillator. The second-order equation is
 rewritten as the first-order system `(θ, θ̇)' = (θ̇, -ω² sin θ)` on the phase space, whose
@@ -29,7 +29,8 @@ is. The global uniqueness theorem for Lipschitz first-order systems, Mathlib's
 `ODE_solution_unique_univ`, then gives the uniqueness. The uniqueness is global in time and does
 not depend on the size of the motion: it holds for librations and rotations alike. Existence comes
 from the Picard–Lindelöf theorem applied to the same first-order system, the phase-space vector
-field being smooth; the theorem is local, and so is the statement proved here.
+field being smooth. The theorem is local, but the field being globally Lipschitz, the local
+solutions live for a time independent of the initial data, and they extend to all time.
 
 The equation of motion contains no first derivative of the angle: there is no damping. Reversing
 the direction of time therefore carries solutions to solutions, and combined with uniqueness this
@@ -56,6 +57,10 @@ the time since release.
   initial angle and angular velocity there is a curve with that initial data, differentiable
   together with its velocity and satisfying the equation of motion at all times within some
   `ε > 0` of the initial instant.
+- `SimplePendulum.exists_isSolution` proves global existence: for any initial angle and angular
+  velocity there is a solution defined for all time with that initial data, and
+  `SimplePendulum.solution` is this motion, with `SimplePendulum.IsSolution.eq_solution` saying
+  that every solution is of this form.
 
 ## iii. Table of contents
 
@@ -73,6 +78,10 @@ the time since release.
 - E. Local existence
   - E.1. Smoothness of the phase-space vector field
   - E.2. Local existence of solutions
+- F. Global existence
+  - F.1. Integral curves for a uniform time
+  - F.2. Global integral curves
+  - F.3. Global solutions
 
 ## iv. References
 
@@ -92,7 +101,7 @@ The reduction to a first-order system on the phase space follows
 @[expose] public section
 
 open Real Time
-open scoped ContDiff
+open scoped ContDiff Manifold NNReal
 
 namespace ClassicalMechanics.SimplePendulum
 
@@ -348,7 +357,7 @@ angle and its velocity are differentiable and the equation of motion holds, and 
 about the curve outside that interval. The differentiability is part of the conclusion so that
 the equation of motion there is a statement about genuine derivatives, and not about the value
 `0` that `∂ₜ` assigns to a curve where it is not differentiable. Global existence, which the
-global Lipschitz bound of section A makes true, is not proved here.
+global Lipschitz bound of section A makes true, is proved in section F.
 
 -/
 
@@ -426,5 +435,169 @@ lemma exists_local_solution (x₀ v₀ : EuclideanSpace ℝ (Fin 1)) :
         (hαt.snd.comp t Time.toRealCLE.differentiableAt)
     · rw [hd2 t (hmem t ht)]
       exact S.inertia_smul_eq_torque _
+
+/-!
+
+## F. Global existence
+
+The phase-space vector field is globally Lipschitz (section A), so the Picard–Lindelöf theorem
+gives, through every point of the phase space, an integral curve defined on an interval of time
+whose length does not depend on the point: on the closed ball of radius `a = ‖F(x)‖` about the
+point `x`, the field `F` is bounded by `(1 + K) a`, `K = 1 + ω²` its Lipschitz constant, so the
+solution stays in the ball for a time `1/(1 + K)`. A vector field on a manifold whose local
+integral curves all live for a uniform time has global integral curves (Mathlib's
+`exists_isMIntegralCurve_of_isMIntegralCurveOn`, applied to the phase space as a manifold
+modelled on itself). The global integral curve is smooth, its velocity being the smooth field
+evaluated along it, and its first component is a solution of the simple pendulum defined for all
+time, with any prescribed initial angle and angular velocity. With the uniqueness of section C,
+this defines `SimplePendulum.solution`, the motion with given initial data.
+
+-/
+
+/-!
+
+### F.1. Integral curves for a uniform time
+
+-/
+
+/-- Through every point `x` of the phase space the phase-space vector field has an integral curve
+  defined for times in `(-ε, ε)`, with `ε = 1/(2 + ω²)` independent of `x`: the Picard–Lindelöf
+  theorem on the closed ball of radius `‖F(x)‖` about `x`, on which the field is bounded by
+  `(2 + ω²) ‖F(x)‖`. -/
+lemma exists_hasDerivAt_phaseVectorField_of_mem_Ioo
+    (x : EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1)) :
+    ∃ γ : ℝ → EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1), γ 0 = x ∧
+      ∀ t ∈ Set.Ioo (-(1 + (1 + S.ω ^ 2))⁻¹) (1 + (1 + S.ω ^ 2))⁻¹,
+        HasDerivAt γ (S.phaseVectorField (γ t)) t := by
+  set K : ℝ≥0 := Real.toNNReal (1 + S.ω ^ 2) with hK
+  have hKr : (K : ℝ) = 1 + S.ω ^ 2 := Real.coe_toNNReal _ (by positivity)
+  set ε : ℝ := (1 + (1 + S.ω ^ 2))⁻¹ with hε
+  have hεpos : 0 < ε := by positivity
+  set a : ℝ≥0 := ‖S.phaseVectorField x‖₊ with ha
+  have hpl : IsPicardLindelof (fun _ => S.phaseVectorField) (tmin := -ε) (tmax := ε)
+      ⟨0, by constructor <;> linarith⟩ x a 0 ((1 + K) * a) K := by
+    refine ⟨fun _ _ => S.phaseVectorField_lipschitz.lipschitzOnWith,
+      fun _ _ => continuousOn_const, fun _ _ y hy => ?_, ?_⟩
+    · have hl := S.phaseVectorField_lipschitz.dist_le_mul y x
+      rw [Metric.mem_closedBall] at hy
+      have h1 : ‖S.phaseVectorField y‖ ≤ ‖S.phaseVectorField x‖ + K * a := by
+        calc ‖S.phaseVectorField y‖
+            ≤ ‖S.phaseVectorField x‖ + dist (S.phaseVectorField y) (S.phaseVectorField x) := by
+              rw [dist_eq_norm]
+              linarith [norm_sub_norm_le (S.phaseVectorField y) (S.phaseVectorField x)]
+          _ ≤ _ := by gcongr; exact hl.trans (by gcongr)
+      simp only [NNReal.coe_mul, NNReal.coe_add, NNReal.coe_one, ha, coe_nnNorm] at h1 ⊢
+      linarith
+    · simp only [NNReal.coe_mul, NNReal.coe_add, NNReal.coe_one, sub_zero, NNReal.coe_zero,
+        ha, coe_nnNorm, hKr]
+      rw [max_eq_left (by linarith), hε, mul_comm, ← mul_assoc, ← div_eq_inv_mul,
+        div_self (by positivity), one_mul]
+  obtain ⟨α, hα0, hα⟩ := hpl.exists_eq_forall_mem_Icc_hasDerivWithinAt₀
+  exact ⟨α, hα0, fun t ht => (hα t (Set.Ioo_subset_Icc_self ht)).hasDerivAt
+    (Icc_mem_nhds ht.1 ht.2)⟩
+
+/-!
+
+### F.2. Global integral curves
+
+-/
+
+/-- Through every point `x` of the phase space the phase-space vector field has an integral curve
+  defined for all time: the uniform time of `exists_hasDerivAt_phaseVectorField_of_mem_Ioo` and
+  Mathlib's uniform time lemma `exists_isMIntegralCurve_of_isMIntegralCurveOn`, for the phase
+  space as a manifold modelled on itself. -/
+lemma exists_hasDerivAt_phaseVectorField
+    (x : EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1)) :
+    ∃ γ : ℝ → EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1), γ 0 = x ∧
+      ∀ t, HasDerivAt γ (S.phaseVectorField (γ t)) t := by
+  have hv := (contMDiff_vectorSpace_iff_contDiff (𝕜 := ℝ) (n := 1)
+    (V := (S.phaseVectorField : (y : EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1)) →
+      TangentSpace 𝓘(ℝ, EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1)) y))).2
+    (S.phaseVectorField_contDiff 1)
+  have hε : 0 < (1 + (1 + S.ω ^ 2))⁻¹ := by positivity
+  obtain ⟨γ, hγ0, hγ⟩ := exists_isMIntegralCurve_of_isMIntegralCurveOn hv hε (fun y => by
+    obtain ⟨γ, hγ0, hγ⟩ := S.exists_hasDerivAt_phaseVectorField_of_mem_Ioo y
+    exact ⟨γ, hγ0, fun t ht => (hasMFDerivAt_iff_hasFDerivAt.2
+      (hasDerivAt_iff_hasFDerivAt.1 (hγ t ht))).hasMFDerivWithinAt⟩) x
+  exact ⟨γ, hγ0, fun t => hasDerivAt_iff_hasFDerivAt.2 (hasMFDerivAt_iff_hasFDerivAt.1 (hγ t))⟩
+
+/-- A global integral curve of the phase-space vector field is smooth: its derivative is the
+  smooth field evaluated along it, so each degree of smoothness of the curve gives one more. -/
+lemma contDiff_of_hasDerivAt_phaseVectorField
+    {γ : ℝ → EuclideanSpace ℝ (Fin 1) × EuclideanSpace ℝ (Fin 1)}
+    (h : ∀ t, HasDerivAt γ (S.phaseVectorField (γ t)) t) : ContDiff ℝ ∞ γ := by
+  have hd : deriv γ = fun t => S.phaseVectorField (γ t) := funext fun t => (h t).deriv
+  have hdiff : Differentiable ℝ γ := fun t => (h t).differentiableAt
+  rw [contDiff_infty]
+  intro n
+  induction n with
+  | zero => exact contDiff_zero.2 hdiff.continuous
+  | succ n ih =>
+    rw [Nat.cast_succ, contDiff_succ_iff_deriv, hd]
+    exact ⟨hdiff, by simp, (S.phaseVectorField_contDiff n).comp ih⟩
+
+/-!
+
+### F.3. Global solutions
+
+-/
+
+/-- **Global existence** of solutions of the simple pendulum: for any initial angle `x₀` and
+  angular velocity `v₀` there is a solution `θ`, smooth and satisfying the equation of motion at
+  every time, with `θ 0 = x₀` and `∂ₜ θ 0 = v₀`. It is the first component of the global integral
+  curve of the phase-space vector field through `(x₀, v₀)`. -/
+lemma exists_isSolution (x₀ v₀ : EuclideanSpace ℝ (Fin 1)) :
+    ∃ θ : Time → EuclideanSpace ℝ (Fin 1), S.IsSolution θ ∧ θ 0 = x₀ ∧ ∂ₜ θ 0 = v₀ := by
+  obtain ⟨γ, hγ0, hγ⟩ := S.exists_hasDerivAt_phaseVectorField (x₀, v₀)
+  have hd1 : ∂ₜ (fun t => (γ (Time.toRealCLE t)).1) = fun t => (γ (Time.toRealCLE t)).2 := by
+    funext t
+    apply Time.deriv_comp_toRealCLE_of_hasDerivAt (fun τ => (γ τ).1) t
+    simpa [Function.comp_def, phaseVectorField] using
+      (ContinuousLinearMap.fst ℝ (EuclideanSpace ℝ (Fin 1))
+        (EuclideanSpace ℝ (Fin 1))).hasFDerivAt.comp_hasDerivAt _ (hγ (Time.toRealCLE t))
+  have hd2 (t : Time) : ∂ₜ (fun t => (γ (Time.toRealCLE t)).2) t =
+      (S.phaseVectorField (γ (Time.toRealCLE t))).2 := by
+    apply Time.deriv_comp_toRealCLE_of_hasDerivAt (fun τ => (γ τ).2) t
+    simpa [Function.comp_def] using
+      (ContinuousLinearMap.snd ℝ (EuclideanSpace ℝ (Fin 1))
+        (EuclideanSpace ℝ (Fin 1))).hasFDerivAt.comp_hasDerivAt _ (hγ (Time.toRealCLE t))
+  refine ⟨fun t => (γ (Time.toRealCLE t)).1, ⟨?_, fun t => ?_⟩, ?_, ?_⟩
+  · exact (contDiff_fst.comp (S.contDiff_of_hasDerivAt_phaseVectorField hγ)).comp
+      Time.toRealCLE.contDiff
+  · rw [hd1, hd2]
+    exact S.inertia_smul_eq_torque _
+  · simp only [map_zero, hγ0]
+  · rw [hd1]
+    simp only [map_zero, hγ0]
+
+/-- The motion of the simple pendulum with initial angle `x₀` and initial angular velocity `v₀`:
+  the solution defined for all time given by `exists_isSolution`, unique by
+  `IsSolution.eq_of_initial`. -/
+noncomputable def solution (x₀ v₀ : EuclideanSpace ℝ (Fin 1)) :
+    Time → EuclideanSpace ℝ (Fin 1) :=
+  Classical.choose (S.exists_isSolution x₀ v₀)
+
+/-- The motion `solution x₀ v₀` is a solution of the simple pendulum. -/
+lemma isSolution_solution (x₀ v₀ : EuclideanSpace ℝ (Fin 1)) :
+    S.IsSolution (S.solution x₀ v₀) :=
+  (Classical.choose_spec (S.exists_isSolution x₀ v₀)).1
+
+/-- The motion `solution x₀ v₀` starts at the angle `x₀`. -/
+@[simp]
+lemma solution_zero (x₀ v₀ : EuclideanSpace ℝ (Fin 1)) : S.solution x₀ v₀ 0 = x₀ :=
+  (Classical.choose_spec (S.exists_isSolution x₀ v₀)).2.1
+
+/-- The motion `solution x₀ v₀` starts with the angular velocity `v₀`. -/
+@[simp]
+lemma deriv_solution_zero (x₀ v₀ : EuclideanSpace ℝ (Fin 1)) :
+    ∂ₜ (S.solution x₀ v₀) 0 = v₀ :=
+  (Classical.choose_spec (S.exists_isSolution x₀ v₀)).2.2
+
+/-- Every solution of the simple pendulum is the motion `solution` with its own initial angle and
+  angular velocity, by uniqueness. -/
+lemma IsSolution.eq_solution {S : SimplePendulum} {θ : Time → EuclideanSpace ℝ (Fin 1)}
+    (h : S.IsSolution θ) : θ = S.solution (θ 0) (∂ₜ θ 0) :=
+  h.eq_of_initial (S.isSolution_solution _ _) (S.solution_zero _ _).symm
+    (S.deriv_solution_zero _ _).symm
 
 end ClassicalMechanics.SimplePendulum

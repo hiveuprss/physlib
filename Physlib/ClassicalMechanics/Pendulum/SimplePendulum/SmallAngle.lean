@@ -591,7 +591,8 @@ TODO "Derive the small-angle trajectories from the pendulum's own dynamics: for 
   the nonlinear equation of motion with initial data scaled by `ε`, show that the motion rescaled
   by `ε⁻¹` converges to the small-angle trajectory of the unscaled data, uniformly on compact time
   intervals, as `ε → 0` — continuous dependence via a Grönwall bound, with the cubic residual of
-  section E as input. This requires the global solution theory of the nonlinear equation."
+  section E as input. Global existence and uniqueness of the solutions of the nonlinear equation
+  are `SimplePendulum.exists_isSolution` and `SimplePendulum.IsSolution.eq_of_initial`."
 
 end SimplePendulum
 
