@@ -28,6 +28,9 @@ all angles gives the total cross section `π a²`, the geometric cross section o
 - `RigidSphere.scatteringAngle` is the deflection `π - 2 arcsin (b / a)` of a particle with
   impact parameter `b`, and `RigidSphere.impactParameter χ = a cos (χ / 2)` inverts it
   (`scatteringAngle_impactParameter`, `impactParameter_scatteringAngle`).
+- `RigidSphere.strictAntiOn_scatteringAngle`: the scattering angle decreases strictly as the
+  impact parameter goes from `0` to `a`, and `RigidSphere.image_scatteringAngle` shows that its
+  range is all of `[0, π]`.
 - `RigidSphere.differentialCrossSection_eq`: `dσ/dχ = (π a² / 2) sin χ`.
 - `RigidSphere.differentialCrossSection_div_solidAngle`: `dσ/dΩ = a² / 4`, independent of the
   angle.
@@ -75,6 +78,11 @@ A particle with impact parameter `0 ≤ b ≤ a` meets the sphere at the angle o
 `φ₀ = arcsin (b / a)` from the normal and leaves at the same angle on the other side of it, so
 its direction turns through `π - 2 φ₀`.
 
+This relation is the input of the derivation here, not a definition built from the reflection
+law of the velocity: the geometry is recorded in the definition `scatteringAngle` through
+`arcsin`. As the impact parameter grows from `0` to `a`, the scattering angle falls strictly
+from `π` to `0`, and every angle between them occurs.
+
 -/
 
 /-- The scattering angle `χ = π - 2 arcsin (b / a)` of a particle with impact parameter `b`,
@@ -115,6 +123,43 @@ lemma impactParameter_scatteringAngle {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) :
   rw [impactParameter, scatteringAngle, show (π - 2 * arcsin (b / S.a)) / 2 =
     π / 2 - arcsin (b / S.a) by ring, cos_pi_div_two_sub, sin_arcsin h0 h1]
   field_simp
+
+/-- The scattering angle, as a function of the impact parameter, decreases strictly on `[0, a]`:
+  the more off-centre the particle, the less it is deflected. -/
+lemma strictAntiOn_scatteringAngle : StrictAntiOn S.scatteringAngle (Set.Icc 0 S.a) := by
+  intro b₁ hb₁ b₂ hb₂ h
+  have ha := S.a_pos
+  have h₁ : -1 ≤ b₁ / S.a := by rw [le_div_iff₀ ha]; linarith [hb₁.1]
+  have h₁' : b₁ / S.a ≤ 1 := by rw [div_le_iff₀ ha]; linarith [hb₁.2]
+  have h₂ : b₂ / S.a ≤ 1 := by rw [div_le_iff₀ ha]; linarith [hb₂.2]
+  have hlt : b₁ / S.a < b₂ / S.a := by gcongr
+  have := strictMonoOn_arcsin (Set.mem_Icc.mpr ⟨h₁, h₁'⟩) (Set.mem_Icc.mpr ⟨h₁.trans hlt.le, h₂⟩)
+    hlt
+  simp only [scatteringAngle]
+  linarith
+
+/-- The scattering angle of a particle with impact parameter `0 ≤ b ≤ a` lies in `[0, π]`. -/
+lemma scatteringAngle_mem_Icc {b : ℝ} (hb : b ∈ Set.Icc 0 S.a) :
+    S.scatteringAngle b ∈ Set.Icc 0 π := by
+  have ha := S.a_pos
+  have h0 : 0 ≤ arcsin (b / S.a) := by
+    rw [← arcsin_zero]
+    exact arcsin_le_arcsin (div_nonneg hb.1 S.a_pos.le)
+  have h1 : arcsin (b / S.a) ≤ π / 2 := by
+    rw [← arcsin_one]
+    refine arcsin_le_arcsin ?_
+    rw [div_le_iff₀ ha]; linarith [hb.2]
+  simp only [scatteringAngle]
+  constructor <;> linarith
+
+/-- Every angle in `[0, π]` is the scattering angle of some impact parameter in `[0, a]`: the
+  range of the scattering angle is `[0, π]`. -/
+lemma image_scatteringAngle : S.scatteringAngle '' Set.Icc 0 S.a = Set.Icc 0 π := by
+  refine Set.Subset.antisymm (fun χ ⟨b, hb, h⟩ => h ▸ S.scatteringAngle_mem_Icc hb) fun χ hχ => ?_
+  refine ⟨S.impactParameter χ, ?_, S.scatteringAngle_impactParameter hχ⟩
+  exact ⟨mul_nonneg S.a_pos.le (cos_nonneg_of_mem_Icc ⟨by linarith [hχ.1, pi_pos],
+      by linarith [hχ.2, pi_pos]⟩),
+    mul_le_of_le_one_right S.a_pos.le (cos_le_one _)⟩
 
 /-- The impact parameter `a cos (χ / 2)` has derivative `-(a / 2) sin (χ / 2)` in the scattering
   angle. -/
