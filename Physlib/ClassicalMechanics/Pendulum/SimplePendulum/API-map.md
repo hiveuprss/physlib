@@ -46,7 +46,8 @@ of turns leaves the lifted dynamics unchanged. [12] The solution with a given in
 angular velocity is unique, the solutions are symmetric under time reversal, and a pendulum released
 from rest swings symmetrically in time. [13] For any initial angle and angular velocity there is a
 curve with that initial data which satisfies the equation of motion within ε of the initial instant.
-[14]
+[14] Because the phase-space vector field is globally Lipschitz, these local solutions extend to a
+solution defined for all time, which by uniqueness is the motion with that initial data. [20]
 
 ### Small oscillations and the period
 
@@ -62,8 +63,9 @@ with the amplitude on [0, π), and is bounded below by the small-angle period an
 small-angle period divided by cos(θ₀/2). [17] For amplitudes strictly between zero and the inverted
 position, a solution released from rest at amplitude θ₀ first reaches the bottom at the quarter
 period, which is √(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2) = √(ℓ/g) K(sin²(θ₀/2)), and the
-formula is its least positive period. [18] [19] These statements assume a solution defined for all
-time; only local existence is formalized. [TODO]
+formula is its least positive period. [18] [19] By global existence these statements apply to the
+motion released from rest at θ₀, whose least positive period is therefore 4√(ℓ/g) K(sin²(θ₀/2)).
+[21]
 
 ## Lean References
 
@@ -122,6 +124,12 @@ time; only local existence is formalized. [TODO]
 19. Physlib/ClassicalMechanics/Pendulum/SimplePendulum/PeriodFormula.lean — `SimplePendulum.integral_cos_sub_cos_rpow_eq`,
    `SimplePendulum.periodFormula_eq_four_mul_quarterPeriod`,
    `SimplePendulum.periodic_periodFormula`, `SimplePendulum.isLeast_periodFormula`
+20. Physlib/ClassicalMechanics/Pendulum/SimplePendulum/Solution.lean — `SimplePendulum.exists_isSolution`,
+   `SimplePendulum.solution`, `SimplePendulum.isSolution_solution`,
+   `SimplePendulum.IsSolution.eq_solution`
+21. Physlib/ClassicalMechanics/Pendulum/SimplePendulum/PeriodFormula.lean — `SimplePendulum.isLeast_periodFormula_solution`,
+   `SimplePendulum.periodic_solution_periodFormula`,
+   `SimplePendulum.quarterPeriod_solution_eq_integral`
 
 ## References
 

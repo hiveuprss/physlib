@@ -239,8 +239,9 @@ period of the libration is four times this time of descent.
 
 `Time` carries only a partial order, so these statements are made about the real curve
 `τ ↦ θ ⟨τ⟩ 0`, the angle read along the real line of times, and the quarter period is a real
-number. As everywhere in this module the motion is a hypothesis: a solution defined for all time
-is assumed, since only local existence (`SimplePendulum.exists_local_solution`) is formalized.
+number. As everywhere in this module the motion is a hypothesis, a solution defined for all
+time; such a solution exists for every amplitude (`SimplePendulum.exists_isSolution`), and the
+results are restated for it in `SimplePendulum.PeriodFormula`.
 
 -/
 

@@ -48,8 +48,10 @@ which shows that this improper integral converges and equals `√2 K(sin² (θ�
 `periodFormula θ₀` is four times the quarter period. Section D uses the uniqueness of solutions
 and the symmetries of the equation of motion (the companion module
 `SimplePendulum/Solution.lean`) to show that the motion is periodic, with least positive period
-`periodFormula θ₀`. The motion is assumed to be a solution defined for all time: only local
-existence is formalized, and global existence is the `TODO` after the definition.
+`periodFormula θ₀`. These statements hold for any solution released from rest; section E
+restates them for the motion `SimplePendulum.solution`, which exists for every amplitude by the
+global existence theorem `SimplePendulum.exists_isSolution`, so that the period of the motion
+released from rest at `θ₀` is `periodFormula θ₀` with no further hypothesis.
 
 ## ii. Key results
 
@@ -88,6 +90,12 @@ existence is formalized, and global existence is the `TODO` after the definition
 - `SimplePendulum.periodic_periodFormula` and `SimplePendulum.isLeast_periodFormula`: the motion
   released from rest at `0 < θ₀ < π` is periodic, and `periodFormula θ₀` is its least positive
   period.
+- `SimplePendulum.isLeast_periodFormula_solution`, with
+  `SimplePendulum.periodic_solution_periodFormula`,
+  `SimplePendulum.quarterPeriod_solution_eq_integral` and
+  `SimplePendulum.quarterPeriod_solution_eq_sqrt_mul_completeEllipticK`: the same results for
+  the motion `solution (EuclideanSpace.single 0 θ₀) 0` released from rest at `θ₀`, which exists
+  for all time, with no hypothesis beyond `0 < θ₀ < π`.
 
 ## iii. Table of contents
 
@@ -101,6 +109,7 @@ existence is formalized, and global existence is the `TODO` after the definition
   - C.1. The substitution `sin (θ/2) = sin (θ₀/2) sin φ`
   - C.2. The quarter period and the period formula
 - D. The period of the motion released from rest
+- E. The period with no hypothesis on the motion
 
 ## iv. References
 
@@ -160,14 +169,6 @@ so nothing is claimed there.
 noncomputable def periodFormula (θ₀ : ℝ) : ℝ :=
   4 * √(S.ℓ / S.g) * Real.completeEllipticK (Real.sin (θ₀ / 2) ^ 2)
 
-TODO "Prove that the simple pendulum has a solution defined for all time for every initial angle
-  and angular velocity. The identification of `periodFormula θ₀` with the period of the motion
-  released from rest at `θ₀`, `0 < θ₀ < π` (`SimplePendulum.isLeast_periodFormula`), is proved
-  for any solution defined for all time, but only local existence
-  (`SimplePendulum.exists_local_solution`) is formalized, so the existence of such a motion is
-  still a hypothesis. The phase-space vector field is globally Lipschitz
-  (`SimplePendulum.phaseVectorField_lipschitz`), so global existence should follow from the
-  global Picard–Lindelöf theorem."
 
 /-- The period formula is even in the amplitude, `periodFormula (-θ₀) = periodFormula θ₀`: its
   parameter `sin² (θ₀/2)` is even in `θ₀`. -/
@@ -565,8 +566,8 @@ uniqueness, `θ (Q + s) = -θ (Q - s)`. Together with the evenness of the motion
 the motion is periodic with period `periodFormula θ₀`. No smaller positive time is a period,
 since the angle is below `θ₀` at every instant of `(0, 4Q)`.
 
-As everywhere in this module, the motion is a solution defined for all time, given as a
-hypothesis: only local existence (`SimplePendulum.exists_local_solution`) is formalized.
+Here the motion is any solution released from rest, given as a hypothesis; section E applies the
+results to the motion `SimplePendulum.solution`, which exists by global existence.
 
 -/
 
@@ -704,6 +705,58 @@ lemma isLeast_periodFormula
   have hT0 : θ ⟨T⟩ = θ 0 := by simpa using hper 0
   rw [hT0, hx0] at hlt'
   exact lt_irrefl _ hlt'
+
+/-!
+
+## E. The period with no hypothesis on the motion
+
+The results of sections C and D, and of `SimplePendulum/ReleasedFromRest.lean`, hold for any
+solution released from rest. By global existence (`SimplePendulum.exists_isSolution`) such a
+solution exists for every amplitude: `solution (EuclideanSpace.single 0 θ₀) 0`, the motion
+released from rest at `θ₀`, which by uniqueness is the only one
+(`SimplePendulum.IsSolution.eq_solution`). For it the hypotheses are discharged, and the period
+of libration is `periodFormula θ₀` unconditionally.
+
+-/
+
+/-- The motion released from rest at `θ₀` starts at the angle `θ₀`. -/
+lemma solution_single_zero_apply (θ₀ : ℝ) :
+    S.solution (EuclideanSpace.single 0 θ₀) 0 0 0 = θ₀ := by
+  simp
+
+/-- The quarter period of the motion released from rest at `θ₀`, `0 < θ₀ < π`, is
+  `√(ℓ/(2g)) ∫ θ in 0..θ₀, (cos θ - cos θ₀)^(-1/2)`. -/
+lemma quarterPeriod_solution_eq_integral {θ₀ : ℝ} (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    quarterPeriod (S.solution (EuclideanSpace.single 0 θ₀) 0) =
+      √(S.ℓ / (2 * S.g)) *
+        ∫ x in (0 : ℝ)..θ₀, (Real.cos x - Real.cos θ₀) ^ (-(1 / 2 : ℝ)) :=
+  S.quarterPeriod_eq_integral (S.isSolution_solution _ _) (S.solution_single_zero_apply θ₀)
+    (S.deriv_solution_zero _ _) hθ₀ hθ₀π
+
+/-- The quarter period of the motion released from rest at `θ₀`, `0 < θ₀ < π`, is
+  `√(ℓ/g) K(sin² (θ₀/2))`, a quarter of `periodFormula θ₀`. -/
+lemma quarterPeriod_solution_eq_sqrt_mul_completeEllipticK {θ₀ : ℝ} (hθ₀ : 0 < θ₀)
+    (hθ₀π : θ₀ < Real.pi) :
+    quarterPeriod (S.solution (EuclideanSpace.single 0 θ₀) 0) =
+      √(S.ℓ / S.g) * Real.completeEllipticK (Real.sin (θ₀ / 2) ^ 2) :=
+  S.quarterPeriod_eq_sqrt_mul_completeEllipticK (S.isSolution_solution _ _)
+    (S.solution_single_zero_apply θ₀) (S.deriv_solution_zero _ _) hθ₀ hθ₀π
+
+/-- The motion released from rest at `θ₀`, `0 < θ₀ < π`, is periodic with period
+  `periodFormula θ₀`. -/
+lemma periodic_solution_periodFormula {θ₀ : ℝ} (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    Function.Periodic (S.solution (EuclideanSpace.single 0 θ₀) 0) (S.periodFormula θ₀ : Time) :=
+  S.periodic_periodFormula (S.isSolution_solution _ _) (S.solution_single_zero_apply θ₀)
+    (S.deriv_solution_zero _ _) hθ₀ hθ₀π
+
+/-- **The period of the simple pendulum.** The motion of the simple pendulum released from rest
+  at the amplitude `θ₀`, `0 < θ₀ < π`, has least positive period
+  `periodFormula θ₀ = 4 √(ℓ/g) K(sin² (θ₀/2))` (Landau & Lifshitz, §11, Problem 1). -/
+lemma isLeast_periodFormula_solution {θ₀ : ℝ} (hθ₀ : 0 < θ₀) (hθ₀π : θ₀ < Real.pi) :
+    IsLeast {T : ℝ | 0 < T ∧ Function.Periodic (S.solution (EuclideanSpace.single 0 θ₀) 0)
+      (T : Time)} (S.periodFormula θ₀) :=
+  S.isLeast_periodFormula (S.isSolution_solution _ _) (S.solution_single_zero_apply θ₀)
+    (S.deriv_solution_zero _ _) hθ₀ hθ₀π
 
 end SimplePendulum
 
