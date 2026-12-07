@@ -6,6 +6,7 @@ Authors: Philippe Kevorkian, Jinzheng Li
 module
 
 public import Physlib.Cosmology.FLRW.Basic
+public import Mathlib.Analysis.SpecialFunctions.Arsinh
 public import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 /-!
 
@@ -18,8 +19,9 @@ This file collects the standard closed-form solutions of the Friedmann equations
 proves that they solve them: the spatially flat power-law solutions (radiation-dominated
 and Einstein-de Sitter), the Milne model, and the equilibrium relations of the Einstein static
 universe and its instability. The de Sitter solution is in `Physlib.Cosmology.FLRW.DeSitter`.
-The vanishing of the curvature of the Milne model is still a TODO item: the curvature of the FLRW
-metric is not available yet.
+The Milne model is shown to be Minkowski space in expanding coordinates through an explicit
+change of coordinates of its line element. Its vanishing curvature, as a statement about the FLRW
+metric, is still a TODO item: the FLRW metric is not an object of Physlib yet.
 
 The flat power-law solutions are also given as FLRW models: `FLRW.powerLaw` in
 `Physlib.Cosmology.FLRW.SpecificCases.PowerLaw`, `FLRW.radiationDominated` in
@@ -51,6 +53,9 @@ coordinate `t.val`. Its time derivative `∂ₜ a` is computed through the bridg
   `k = -1`; `q = 0`. `FLRW.milne`, `FLRW.friedmannSolution_milne`: the Milne model on the
   interval `t > 0`, with the saddle geometry of curvature parameter `-1`, filled with the empty
   cosmic fluid solves the Friedmann equations.
+- `minkowski_lineElement_eq_milne`, `milneToMinkowski_injOn`, `exists_milneToMinkowski_eq`: the
+  coordinates `T = t cosh χ`, `X = t sinh χ` turn the Minkowski line element into the Milne line
+  element and map `t > 0` one-to-one onto the future light cone `|X| < T`.
 - `einsteinStatic_density`, `einsteinStatic_curvature`: if `∂ₜ a = ∂ₜ ∂ₜ a = 0` at `t` and the
   Friedmann equations hold there with `p = 0`, then `ρ = Λ c² / (4 π G)` and
   `k c² / a² = 4 π G ρ`, so that `k > 0` when `ρ > 0` (`einsteinStatic_curvature_pos`).
@@ -68,6 +73,7 @@ Bang is at the origin `t.val = 0` of the time chart.
   - A.3. The radiation-dominated solution
   - A.4. The Einstein-de Sitter solution
 - B. The Milne solution
+  - B.1. The Milne model as Minkowski space
 - C. The Einstein static universe
 - D. Remaining TODO items
 
@@ -318,8 +324,9 @@ lemma hubbleConstant_einsteinDeSitterScaleFactor_t₀ {t₀ : Time} (ht₀ : 0 <
 ## B. The Milne solution
 
 The Milne universe is the empty (`ρ = 0`, `p = 0`, `Λ = 0`) solution with `k = -1` and
-`a(t) = c t` for `t > 0`. That it is Minkowski space in expanding coordinates (vanishing
-curvature) is not stated here: the FLRW metric is not yet an object of Physlib.
+`a(t) = c t` for `t > 0`. Section B.1 shows that it is Minkowski space in expanding
+coordinates, at the level of line elements; its vanishing curvature as a metric is not stated
+here: the FLRW metric is not yet an object of Physlib.
 
 -/
 
@@ -394,6 +401,93 @@ lemma _root_.Cosmology.FLRW.friedmannSolution_milne (G : ℝ) (c : SpeedOfLight)
     (SpatialGeometry.Saddle 1 one_pos).curvature 0 G c t
   rw [h]
   exact milneScaleFactor_firstOrderFriedmann ht
+
+/-!
+
+### B.1. The Milne model as Minkowski space
+
+On the coordinates `(t, χ)` of time and comoving radius, the Milne line element is
+`-c² dt² + a(t)² (dχ² + S(χ)² dΩ²)` with `a(t) = c t` and the saddle profile `S(χ) = sinh χ` of
+`FLRW.milne`. The change of coordinates `T = t cosh χ`, `X = t sinh χ` turns it into the
+Minkowski line element `-c² dT² + c² (dX² + X² dΩ²)` in spherical coordinates, and maps the
+region `t > 0` one-to-one onto the interior `T > |X|` of the future light cone of the origin:
+the Milne universe is a patch of flat Minkowski space in expanding coordinates.
+
+-/
+
+/-- The change of coordinates `(t, χ) ↦ (T, X) = (t cosh χ, t sinh χ)` from the Milne
+  coordinates of time and comoving radius to Minkowski time and radius. -/
+noncomputable def milneToMinkowski (p : ℝ × ℝ) : ℝ × ℝ := (p.1 * cosh p.2, p.1 * sinh p.2)
+
+/-- The differentials of the Minkowski coordinates along a curve in the Milne coordinates:
+  `dT = cosh χ dt + t sinh χ dχ` and `dX = sinh χ dt + t cosh χ dχ`. -/
+lemma hasDerivAt_milneToMinkowski {γ : ℝ → ℝ × ℝ} {γ' : ℝ × ℝ} {s : ℝ}
+    (h : HasDerivAt γ γ' s) :
+    HasDerivAt (fun s => milneToMinkowski (γ s))
+      (cosh (γ s).2 * γ'.1 + (γ s).1 * sinh (γ s).2 * γ'.2,
+        sinh (γ s).2 * γ'.1 + (γ s).1 * cosh (γ s).2 * γ'.2) s := by
+  have h1 : HasDerivAt (fun s => (γ s).1) γ'.1 s :=
+    (hasFDerivAt_fst (𝕜 := ℝ) (p := γ s)).comp_hasDerivAt s h
+  have h2 : HasDerivAt (fun s => (γ s).2) γ'.2 s :=
+    (hasFDerivAt_snd (𝕜 := ℝ) (p := γ s)).comp_hasDerivAt s h
+  have h3 : HasDerivAt (fun s => ((γ s).1 * cosh (γ s).2, (γ s).1 * sinh (γ s).2))
+      (γ'.1 * cosh (γ s).2 + (γ s).1 * (sinh (γ s).2 * γ'.2),
+        γ'.1 * sinh (γ s).2 + (γ s).1 * (cosh (γ s).2 * γ'.2)) s :=
+    (h1.mul h2.cosh).prodMk (h1.mul h2.sinh)
+  convert h3 using 2 <;> first | rfl | ring
+
+/-- **The Milne line element is the Minkowski line element.** With `T = t cosh χ` and
+  `X = t sinh χ`, so that `dT = cosh χ dt + t sinh χ dχ` and `dX = sinh χ dt + t cosh χ dχ`,
+  the Minkowski line element `-c² dT² + c² (dX² + X² dΩ²)` equals the Milne line element
+  `-c² dt² + a(t)² (dχ² + sinh² χ dΩ²)`, `a(t) = c t`, for every displacement `(dt, dχ)` and
+  every squared angular displacement `dΩ²`. -/
+lemma minkowski_lineElement_eq_milne (c : SpeedOfLight) (t : Time) (χ dt dχ dΩsq : ℝ) :
+    -((c : ℝ) * (cosh χ * dt + t.val * sinh χ * dχ)) ^ 2 +
+        (c : ℝ) ^ 2 * ((sinh χ * dt + t.val * cosh χ * dχ) ^ 2 + (t.val * sinh χ) ^ 2 * dΩsq) =
+      -((c : ℝ) * dt) ^ 2 + milneScaleFactor c t ^ 2 *
+        (dχ ^ 2 + SpatialGeometry.S (.Saddle 1 one_pos) χ ^ 2 * dΩsq) := by
+  have h := cosh_sq_sub_sinh_sq χ
+  simp only [milneScaleFactor, SpatialGeometry.S, div_one, one_mul]
+  linear_combination (-(c : ℝ) ^ 2 * (dt ^ 2 - t.val ^ 2 * dχ ^ 2)) * h
+
+/-- The Milne region `t > 0` lies inside the future light cone of the origin: `|X| < T`. -/
+lemma abs_snd_lt_fst_milneToMinkowski {t : ℝ} (ht : 0 < t) (χ : ℝ) :
+    |(milneToMinkowski (t, χ)).2| < (milneToMinkowski (t, χ)).1 := by
+  simp only [milneToMinkowski, abs_mul, abs_of_pos ht]
+  refine mul_lt_mul_of_pos_left (abs_lt_of_sq_lt_sq ?_ (cosh_pos χ).le) ht
+  linarith [cosh_sq_sub_sinh_sq χ]
+
+/-- Every event `(T, X)` inside the future light cone, `|X| < T`, has Milne coordinates
+  `t = √(T² - X²) > 0` and `χ = arsinh (X / t)`. -/
+lemma exists_milneToMinkowski_eq {T X : ℝ} (h : |X| < T) :
+    ∃ t χ : ℝ, 0 < t ∧ milneToMinkowski (t, χ) = (T, X) := by
+  have hT : 0 < T := (abs_nonneg X).trans_lt h
+  have hd : 0 < T ^ 2 - X ^ 2 := by
+    have := sq_lt_sq' (neg_lt_of_abs_lt h) (lt_of_abs_lt h)
+    linarith
+  set t := √(T ^ 2 - X ^ 2) with ht_def
+  have ht : 0 < t := Real.sqrt_pos.mpr hd
+  have ht2 : t ^ 2 = T ^ 2 - X ^ 2 := Real.sq_sqrt hd.le
+  refine ⟨t, arsinh (X / t), ht, ?_⟩
+  simp only [milneToMinkowski, sinh_arsinh, cosh_arsinh, Prod.mk.injEq]
+  refine ⟨?_, by field_simp⟩
+  rw [show 1 + (X / t) ^ 2 = (T / t) ^ 2 by field_simp; linarith, Real.sqrt_sq (by positivity)]
+  field_simp
+
+/-- The Milne coordinates of an event are unique: `milneToMinkowski` is injective on `t > 0`. -/
+lemma milneToMinkowski_injOn : Set.InjOn milneToMinkowski {p | 0 < p.1} := by
+  rintro ⟨t₁, χ₁⟩ h₁ ⟨t₂, χ₂⟩ h₂ h
+  simp only [Set.mem_ofPred_eq] at h₁ h₂
+  simp only [milneToMinkowski, Prod.mk.injEq] at h
+  have e₁ := cosh_sq_sub_sinh_sq χ₁
+  have e₂ := cosh_sq_sub_sinh_sq χ₂
+  have ht : t₁ = t₂ := by
+    have : t₁ ^ 2 = t₂ ^ 2 := by
+      linear_combination -t₁ ^ 2 * e₁ + t₂ ^ 2 * e₂ + (t₁ * cosh χ₁ + t₂ * cosh χ₂) * h.1 -
+        (t₁ * sinh χ₁ + t₂ * sinh χ₂) * h.2
+    nlinarith [sq_nonneg (t₁ - t₂), sq_nonneg (t₁ + t₂)]
+  subst ht
+  exact Prod.ext rfl (sinh_injective (mul_left_cancel₀ h₁.ne' h.2))
 
 /-!
 
@@ -480,7 +574,8 @@ lemma einsteinStatic_unstable {a ρ : Time → ℝ} {Λ G : ℝ} {c : SpeedOfLig
 
 -/
 
-TODO "Prove that the Milne solution `milneScaleFactor` (empty universe, `K < 0`) has
-  vanishing scalar curvature, i.e. it is Minkowski space in expanding coordinates."
+TODO "Once the FLRW metric is an object of Physlib, prove that the Milne solution
+  `milneScaleFactor` (empty universe, `K < 0`) has vanishing curvature, by pulling back the
+  Minkowski metric along `milneToMinkowski` (see `minkowski_lineElement_eq_milne`)."
 
 end Cosmology.FLRW.FriedmannEquation

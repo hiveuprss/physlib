@@ -48,7 +48,10 @@ of the density parameters. [6] The de Sitter model at all times, and the Milne m
 Big Bang, each filled with the empty fluid, solve the Friedmann equations. [17][7] The flat
 power-law models, filled with their fluid, solve the Friedmann equations on t > 0 for the matching
 equation of state. [25] The radiation-dominated and Einstein–de Sitter models are the cases n = 1/2
-and n = 2/3, and after their Big Bang they too solve the Friedmann equations. [26][27]
+and n = 2/3, and after their Big Bang they too solve the Friedmann equations. [26][27] The
+coordinates T = t cosh χ, X = t sinh χ turn the Minkowski line element into the Milne one and map
+the Milne region t > 0 one-to-one onto the future light cone |X| < T, so the Milne model is flat
+space in expanding coordinates. [30]
 
 ### Hubble and deceleration parameters
 
@@ -206,6 +209,11 @@ the integral χ = c ∫ dz / H(z) in the redshift for a(t₀) = 1. [TODO]
    `FLRW.transverseComovingDistance_of_curvature_eq_zero`,
    `FLRW.transverseComovingDistance_of_curvature_neg`, `FLRW.particleHorizon`,
    `FLRW.eventHorizon`, `FLRW.particleHorizon_einsteinDeSitter`
+30. Physlib/Cosmology/FLRW/Solutions.lean —
+   `FLRW.FriedmannEquation.milneToMinkowski`,
+   `FLRW.FriedmannEquation.minkowski_lineElement_eq_milne`,
+   `FLRW.FriedmannEquation.exists_milneToMinkowski_eq`,
+   `FLRW.FriedmannEquation.milneToMinkowski_injOn`
 
 ## References
 
